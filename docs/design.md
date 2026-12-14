@@ -826,7 +826,7 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 4. Licenças: seção 15. As instaladas viram dependência de todos os usuários: por isso obrigatórias são poucas (12.2).
 5. Versão como contrato público: mudança que quebra `.sdd-kit.yml` é major, com guia de migração; o campo `version` é o formato da config. Pós-1.0.
 6. Adaptadores de terceiros: contrato (10) e conformidade (10.4). Recebe contribuição pós-1.0.
-7. Qualidade: `evals/<skill>/` com ≥ 5 casos de disparo e ≥ 5 de não disparo por skill; job `plugin-eval` no CI roda `claude plugin eval` em todo PR que muda `plugins/`; passa com ≥ 90% dos casos por skill; chave de API em segredo do repo. Na v1.
+7. Qualidade: `plugins/<plugin>/evals/` com ≥ 5 casos de disparo e ≥ 5 de não disparo por skill; o mantenedor roda `claude plugin eval` localmente antes de cada versão, com o próprio login; passa com ≥ 90% dos casos por skill. Sem job no CI e sem chave de API em segredo do repo (decidido 2026-12-14). Na v1.
 8. Documentação e governança: README, guia de 5 minutos, guia de contribuição; política de PRs de terceiros: questão em aberto (20). Pós-1.0.
 9. Aviso de versão nova: pós-1.0; na v1 o flow só mostra a versão na proposta.
 
