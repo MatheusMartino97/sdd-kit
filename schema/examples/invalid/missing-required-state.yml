@@ -1,0 +1,10 @@
+# Invalid on purpose: states lacks in_review and canceled. CI expects the validator to reject it.
+version: 1
+tracker: linear
+tracker_scope: ENG
+code_host: github
+states:
+  ready: "Todo"
+  in_progress: "In Progress"
+  released: "Done"
+gate: "make test"

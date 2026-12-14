@@ -35,3 +35,20 @@ jobs:
           npm install -g @anthropic-ai/claude-code@2.1.339
           claude plugin validate .
           for p in plugins/*/; do claude plugin validate "$p"; done
+  schema:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Schemas are valid JSON Schema 2020-12
+        run: uvx check-jsonschema==0.40.0 --check-metaschema schema/*.json
+      - name: Valid examples pass
+        run: |
+          uvx check-jsonschema==0.40.0 --schemafile schema/sdd-kit.schema.json schema/examples/sdd-kit.yml
+          uvx check-jsonschema==0.40.0 --schemafile schema/user-config.schema.json schema/examples/user-config.yml
+          if [ -f .sdd-kit.yml ]; then uvx check-jsonschema==0.40.0 --schemafile schema/sdd-kit.schema.json .sdd-kit.yml; fi
+      - name: Invalid examples fail
+        run: |
+          for f in schema/examples/invalid/*.yml; do
+            if uvx check-jsonschema==0.40.0 --schemafile schema/sdd-kit.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
+          done
