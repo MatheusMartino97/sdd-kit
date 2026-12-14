@@ -52,8 +52,10 @@ O que mudou por causa deles:
 - Testes: `tests/kit-structure.sh` (comandos de 13.1, cláusula de dados em toda skill, licenças e NOTICE, CC-BY-SA só onde pode, linhas deste arquivo); o CI passa a rodar os testes; par de evals de `domain`; evals de disparo presos ao prefixo do plugin; sete evals de não disparo trocados por pedidos vizinhos de dev.
 
 Validação: os achados foram conferidos no código antes da correção (o do escape com `od -c`). Segunda rodada (validador independente sobre o head corrigido `b12af93`): os 24 achados do primeiro revisor e os grupos dos outros dois conferidos um a um, todos corrigidos menos três parciais; oito problemas novos, um bloqueante (o teste de estrutura acusava o próprio comentário). Tudo corrigido no commit seguinte, menos o que segue pendente:
-- evals de não disparo ainda em trivia para week, decide, discover, domain, groom, handoff, intake, investigate, outcome e shape (sem efeito até os evals rodarem);
-- o teste de estrutura não confere o SHA fixado da nota de leitura nem a lista de sempre perguntar (critérios 2 e 5): conferidos à mão nos dois reviews.
+- ~~evals de não disparo em trivia~~: os dez trocados por pedidos vizinhos de dev (PR seguinte à 0.3.1);
+- ~~o teste de estrutura não confere SHA nem a lista de sempre perguntar~~: `tests/kit-structure.sh` agora confere o SHA completo em toda nota de leitura e no NOTICE, e os três itens de sempre perguntar em `tracks.md` e em toda skill que faz deploy em produção (os dois testados também com uma quebra proposital).
+
+Página da semana: o slug da página publicada está em `week.page` na config do usuário, fora do repo, então o próximo `/sdd-kit-design:week` atualiza essa página em vez de criar outra.
 
 ## Evals de disparo (17.7, primeira rodada, 2026-12-14)
 

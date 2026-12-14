@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-What shape has six sides? One word.
+Write a TypeScript type for a user with id, name and optional email.
