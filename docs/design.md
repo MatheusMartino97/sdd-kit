@@ -758,13 +758,13 @@ sdd-kit/
       adapters/github/ADAPTER.md
       adapters/deploy/ADAPTER.md
       adapters/<ferramenta>/conformance.md
+      evals/<caso>/                    # casos de disparo e de não disparo, por skill
     sdd-kit-design/
       .claude-plugin/plugin.json
       skills/...
   schema/sdd-kit.schema.json
   schema/user-config.schema.json
   templates/ddd/                       # LICENSE CC-BY-SA-4.0, NOTICE.md
-  evals/<skill>/                       # casos de disparo e de não disparo
   docs/design.md
   docs/step0.md                        # resultado do passo 0
   docs/vendor-review/<skill>.md        # notas, nunca cópias
@@ -774,10 +774,10 @@ sdd-kit/
   CHANGELOG.md  README.md  CONTRIBUTING.md
   .gitleaks.toml
   .githooks/pre-push                   # gitleaks
-  .github/workflows/ci.yml             # gitleaks, schema, plugin-eval
+  .github/workflows/ci.yml             # gitleaks, schema
 ```
 
-O layout final de `evals/` segue o formato do `claude plugin eval`, conferido no passo 0 (f).
+Os evals seguem o formato do `claude plugin eval` (`<caso>/prompt.md` + `graders/*.md`), conferido no passo 0 (f), e rodam localmente (17.7).
 
 ## 16. Ordem de construção
 
