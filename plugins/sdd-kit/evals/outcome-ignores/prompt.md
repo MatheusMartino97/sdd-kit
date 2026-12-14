@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-What is the outcome of 7 times 8? One number.
+Write a SQL query that counts signups per day from a table signups(created_at).

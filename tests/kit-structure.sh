@@ -69,4 +69,27 @@ done
 if [ -z "$rows" ]; then echo "PASS: kit-structure real-use rows"
 else bad "docs/real-use.md has no table row for step(s):$rows"; fi
 
+# ---- 7. third-party pins: every vendor-review note names a full 40-hex SHA (or says it read nothing),
+#         and every "@ <sha>" in NOTICE is a full SHA
+missing=""
+for f in docs/vendor-review/*.md; do
+  grep -qE '[0-9a-f]{40}' "$f" || grep -qE 'Lido em [0-9-]+: nada' "$f" || missing="$missing $f"
+done
+short=$(grep -oE '@ [0-9a-f]+' NOTICE | awk 'length($2)!=40{print $2}' | tr '\n' ' ')
+if [ -z "$missing" ] && [ -z "$short" ]; then echo "PASS: kit-structure third-party pins (notes and NOTICE)"
+else bad "pins: notes without a full SHA:${missing:- none}; NOTICE short SHAs: ${short:-none}"; fi
+
+# ---- 8. always-ask list: tracks.md names the three items, and every skill that deploys to
+#         production or messages people says it asks first
+aa=$(sed -n '/^## Always ask/,/^## /p' plugins/sdd-kit/reference/tracks.md)
+gaps=""
+for w in "Production deploy" "message to a real person" "secret"; do
+  printf '%s' "$aa" | grep -qi "$w" || gaps="$gaps tracks.md:'$w'"
+done
+for f in $(grep -lE 'deploy\(prod' plugins/*/skills/*/SKILL.md); do
+  grep -qiE 'ask every time|always ask|asks before production|ask[^.]*production|Sim/Não' "$f" || gaps="$gaps $f"
+done
+if [ -z "$gaps" ]; then echo "PASS: kit-structure always-ask (list and production deploys)"
+else bad "always-ask gaps:$gaps"; fi
+
 [ "$errors" = 0 ] || { echo "kit-structure: $errors check(s) failed"; exit 1; }

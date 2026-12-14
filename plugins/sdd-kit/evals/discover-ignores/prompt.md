@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-Who discovered penicillin? One name.
+List the Python files in this repo that import requests, if any.

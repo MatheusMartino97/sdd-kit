@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-What is a handoff in relay racing? One sentence.
+Write a two-line note for a colleague saying the login bug fix is in branch fix-login.

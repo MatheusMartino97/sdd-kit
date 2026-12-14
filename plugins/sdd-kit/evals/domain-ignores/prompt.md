@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-What is a domain name in DNS? One line.
+How do I point a custom domain at a GitHub Pages site? Two lines.
