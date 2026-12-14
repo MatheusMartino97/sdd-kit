@@ -63,7 +63,7 @@ O upstream (seção 6) e o DDD estratégico (seção 14) são "desenho provisór
 | D17 | Upstream separado do downstream; os documentos do upstream vivem na ferramenta de documentos do dono da ideia, via adaptador (primeiro: Notion, formato PRD), nunca no tracker nem no repositório de código | Ideia não é compromisso de construir; o dado fica com o dono da ideia | PRD no repo; PRD como card |
 | D18 | Comandos sempre no espaço de nomes `/sdd-kit:<etapa>`; plugins `sdd-kit` e `sdd-kit-design` (decidido 2026-12-14) | `sdd` sozinho colide; evita colisão com `/review`, `/ship`, `/qa` | Comandos sem prefixo |
 | D19 | Terceiros: híbrido; copiar e adaptar as pequenas, instalar fixadas as grandes (decidido 2026-12-14; registro em 13.4) | Pequenas moldam o fluxo; grandes têm manutenção própria | Copiar tudo; instalar tudo |
-| D20 | Config `.sdd-kit.yml` na raiz, YAML, com JSON Schema publicado (decidido 2026-12-14; campos em 11.1) | Independe do agente; validável | `package.json`, TOML |
+| D20 | Config do projeto em YAML com JSON Schema publicado (decidido 2026-12-14; campos em 11.1). Desde a 0.3.2 o arquivo não precisa estar no repo: `~/.config/sdd-kit/projects/<dono>/<repo>.yml` serve, e sem arquivo o kit deriva o modo só-PR (11.1) | Independe do agente; validável | `package.json`, TOML |
 | D21 | Calibração em comentário estruturado no card, via adaptador (decidido 2026-12-14; formato em 4.6) | O dado fica com o card | Banco próprio do kit |
 | D22 | Idioma: skills, adaptadores, schema e README em inglês; saída segue `language`; regras do projeto prevalecem (decidido 2026-12-14) | Público global; saída no idioma do projeto | Tudo em pt-BR |
 | D23 | Versão semântica no manifesto, tag no git e `CHANGELOG.md` curto (decidido 2026-12-14) | Contrato público e calibração por versão | Sem versão |
@@ -451,7 +451,16 @@ Linear (card, por conector), só-PR (card = PR, `tracker: none`), GitHub (code, 
 
 ## 11. Configuração
 
-### 11.1 `.sdd-kit.yml` (projeto, commitado)
+### 11.1 Config do projeto (`.sdd-kit.yml` ou fora do repo)
+
+Onde o kit procura, nesta ordem (0.3.2, pedido do dono: nada do kit na raiz dos repos):
+1. `$SDD_KIT_PROJECT_CONFIG`;
+2. `.sdd-kit.yml` na raiz do repo (opcional, para o time que quer versionar);
+3. `~/.config/sdd-kit/projects/<dono>/<repo>.yml`, pelo remote `origin`;
+4. nenhum: o kit deriva `tracker: none`, `code_host` pelo remote e o `gate` da seção de gate do `AGENTS.md` ou do `CLAUDE.md` (pergunta uma vez se não houver) e oferece salvar no item 3, fora do repo.
+
+`scripts/project-config.sh` resolve a ordem; `tests/project-config.sh` a testa. Os campos abaixo valem para qualquer um dos lugares.
+
 
 Schema: `schema/sdd-kit.schema.json`, JSON Schema draft 2020-12.
 

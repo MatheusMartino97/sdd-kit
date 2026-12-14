@@ -1,6 +1,6 @@
 # Adapter contract
 
-Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from `.sdd-kit.yml`: `tracker` -> `adapters/<tracker>/ADAPTER.md` (`none` = PR-only mode: the PR is the card), `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`, `upstream.doc_tool` (or user `ideas.doc_tool`) -> `adapters/<doc_tool>/ADAPTER.md`. Agenda -> `adapters/gcal/ADAPTER.md`; page -> `adapters/artifacts/ADAPTER.md`.
+Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from the project config (`.sdd-kit.yml` or its out-of-repo copy, `reference/config.md`): `tracker` -> `adapters/<tracker>/ADAPTER.md` (`none` = PR-only mode: the PR is the card), `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`, `upstream.doc_tool` (or user `ideas.doc_tool`) -> `adapters/<doc_tool>/ADAPTER.md`. Agenda -> `adapters/gcal/ADAPTER.md`; page -> `adapters/artifacts/ADAPTER.md`.
 
 ## Types
 

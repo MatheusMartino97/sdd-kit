@@ -55,7 +55,7 @@ Creates the layout, once, in its own card and PR (design 14.1). Requirements: `c
 3. Write:
    - `<domain_path>/context-map.yaml`: `version: 1`, `contexts: []`, `relations: []`, and a first comment line pointing to this format (`# sdd-kit context map: format in the sdd-kit domain skill`).
    - `<domain_path>/contexts/.gitkeep`.
-   - Lint in the gate: copy `<plugin root>/scripts/domain-lint.py` to `scripts/sdd-kit-domain-lint.py` unchanged (MIT, stdlib only, no network), and add `python3 scripts/sdd-kit-domain-lint.py <domain_path> --level <domain>` to `gate` in `.sdd-kit.yml`. Show the `.sdd-kit.yml` diff (and the `domain` level change if it was `off`) and apply it only after the user confirms. A CI file that mirrors the gate gets the same line only if the user confirms.
+   - Lint in the gate: copy `<plugin root>/scripts/domain-lint.py` to `scripts/sdd-kit-domain-lint.py` unchanged (MIT, stdlib only, no network), and add `python3 scripts/sdd-kit-domain-lint.py <domain_path> --level <domain>` to `gate` in the project config (the file `reference/config.md` resolved; often outside the repo). Show the `.sdd-kit.yml` diff (and the `domain` level change if it was `off`) and apply it only after the user confirms. A CI file that mirrors the gate gets the same line only if the user confirms.
    - Existing domain docs elsewhere (a glossary, a context map, `CONTEXT.md` files): never migrate silently. List them and propose an `apply`-style card to bring them in.
 4. Run the lint, then the gate (`sdd-kit:build` section 2) and the pre-PR checks (section 4); hand to `sdd-kit:pr`. Review and ship follow the card's track through `/sdd-kit:flow`.
 
