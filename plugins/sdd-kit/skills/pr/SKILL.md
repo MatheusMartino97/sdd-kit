@@ -1,0 +1,36 @@
+---
+name: pr
+description: Open or update the pull request of an sdd-kit card with criterion-to-evidence text and the head SHA (stage 6). Use when /sdd-kit:flow reaches pr or the user runs /sdd-kit:pr on a card or branch.
+metadata:
+  sdd-kit:
+    stage: "6"
+    requires: [card_adapter, code_host_auth]
+---
+
+# /sdd-kit:pr <card | branch>
+
+`<plugin root>` = two directories above this skill's base directory. Operations per `<plugin root>/adapters/CONTRACT.md`.
+
+1. Guard: the gate is green on the current HEAD (run it now if build did not run it on this HEAD). Red -> back to build.
+2. `trivial` with no card: `create_card(title, body = what changed and why, state captured)` now, then post the held `flow` event and the `build` event on it. The card exists before the PR. With `tracker: none` the card IS the PR: `create_card` and step 4's `open_pr` are one call; post the held events right after it.
+3. Body, in the repo's PR template and language when there is one; otherwise these sections in the output language. PR-only mode: keep the card section (`<!-- sdd-kit:card -->` ... `<!-- /sdd-kit:card -->`) at the top untouched and write these below it; a `trivial` card's section is born here with one line of what was asked:
+
+```
+## O que muda
+<one or two sentences; card link>
+## Critério -> evidência
+| Critério | Evidência |
+|---|---|
+| <each acceptance criterion; for trivial: "a mudança pedida"> | <test name + PASS line, or command + output line> |
+## Como foi verificado
+Head `<full head sha>`: <each gate command> -> <result line>. <fix: test FAIL before / PASS after lines>
+## O que não foi verificado
+<what was not run and why, plus ponytail's skipped/risk lines>
+## Risco de merge
+<revert undoes it? what it can affect>
+```
+
+4. `open_pr` when no PR exists for the branch, else `update_pr` (every later push: refresh "Como foi verificado" with the new head SHA). Title: the repo's convention, else `<type>: <card title>`.
+5. Link the PR to the card (skip with `tracker: none`) (`update_card` with the PR url in the body's link list, or the tracker's link field).
+6. `set_state(in_review)` and append the event (`cmd: pr · state: in_review`).
+7. Never mention or request review from a person on the PR unless the user asked in this session.

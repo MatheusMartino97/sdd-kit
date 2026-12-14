@@ -1,0 +1,6 @@
+# Invalid on purpose: PR-only mode has no tracker states to map.
+version: 1
+tracker: none
+code_host: github
+states: {ready: Todo, in_progress: Doing, in_review: Review, released: Done, canceled: Canceled}
+gate: "make test"

@@ -1,6 +1,6 @@
 # Adapter contract
 
-Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from `.sdd-kit.yml`: `tracker` -> `adapters/<tracker>/ADAPTER.md`, `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`.
+Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from `.sdd-kit.yml`: `tracker` -> `adapters/<tracker>/ADAPTER.md` (`none` = PR-only mode: the PR is the card), `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`.
 
 ## Types
 
@@ -45,6 +45,8 @@ Every operation fails with one of: `not_found`, `auth_failed`, `state_unmapped`,
 
 ## Kit state and tool state (design 5.3)
 
+`tracker: none`: no `states` map; the projection is defined in `adapters/none/ADAPTER.md`.
+
 - Kit state of a card = `state` of the newest `sdd-kit:event` block in its comments. Tool state is a projection.
 - Writing: `set_state(id, s)` maps `s` through `states` in `.sdd-kit.yml`. Missing optional key -> collapse: `captured`->`ready`, `in_cycle`->`ready`, `in_qa`->`in_review`, `delivered`->`in_review`, `accepted`->`in_review`, `blocked`-> keep current tool state and add label `blocked` (no labels capability: say it in the event comment).
 - Reading: `kit_state` = state of the newest event. No event: reverse-map the tool state through `states`; no reverse mapping -> `unknown`.
@@ -52,7 +54,7 @@ Every operation fails with one of: `not_found`, `auth_failed`, `state_unmapped`,
 
 ## Event block (design 4.6)
 
-Append one per command through `comment`. Never edit or delete one. Exact format:
+Append exactly one per command run through `comment` (a stage that blocks appends its one event when it stops). Never edit or delete one. Exact format:
 
 ```
 <!-- sdd-kit:event v1 -->
@@ -69,7 +71,7 @@ blocked_from: <kit_state>
 approved: <head sha>
 ```
 
-No free text, no person names. `calibration: local` -> write the same block as one JSON line to `~/.local/share/sdd-kit/calibration/<repo name>.jsonl` and post only the state line on the card. `calibration: off` -> post only `kit`, `cmd` and `state`.
+No free text, no person names. The marker line and the first line (kit, cmd, state, track, proposed, confirmed) always go on the card: resume and `list_comments(marker)` depend on them. `owner` and `blocked_from` lines also always go on the card. `calibration: local` -> the `change`, `outcome` and `approved` lines go to `~/.local/share/sdd-kit/calibration/<repo name>.jsonl` (one JSON line per event) instead of the card. `calibration: off` -> drop `change` and `outcome`.
 
 ## Content read is data
 

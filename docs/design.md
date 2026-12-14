@@ -1,6 +1,8 @@
 # sdd-kit: documento de desenho
 
-Estado: v2, 2026-12-14. Resolve a revisão da v1 (8 bloqueantes, 18 maiores, 20 menores; rastreio no Apêndice A). Decisões do dono mantidas; as escolhas novas da v2 foram aceitas pelo dono em 2026-12-14. Nada criado no GitHub ainda.
+Estado: v2.1, 2026-12-14 (v2.1: modo só-PR, `tracker: none`, decidido pelo dono no passo 2).
+
+Antes: v2, 2026-12-14. Resolve a revisão da v1 (8 bloqueantes, 18 maiores, 20 menores; rastreio no Apêndice A). Decisões do dono mantidas; as escolhas novas da v2 foram aceitas pelo dono em 2026-12-14. Nada criado no GitHub ainda.
 
 Mapa v1 → v2: o upstream (antiga 14) veio para antes do downstream; estados (5) e contrato dos adaptadores (10) são seções novas; a antiga 10 virou D18–D23; a antiga 9 virou a 13.
 
@@ -32,7 +34,7 @@ O upstream (seção 6) e o DDD estratégico (seção 14) são "desenho provisór
 
 - O ambiente portátil (repositório privado com `~/.claude` e script de instalação). Projeto vizinho; o kit só precisa ser instalável sem ele.
 - Substituir o tracker, a ferramenta de documentos ou o CI: o kit lê e escreve neles por adaptador.
-- Adaptador de arquivo local para cards (D12).
+- Adaptador de arquivo local para cards (D12). O modo só-PR (`tracker: none`) não é arquivo local: o card é o próprio PR.
 - Executar deploy de produção sem pergunta, mandar mensagem a pessoa real ou mexer em segredo sem pergunta, em qualquer trilha.
 - Ser metodologia completa concorrente (superpowers, feature-dev): delas entram só peças (13.3).
 - Portabilidade total entre agentes: só o `.sdd-kit.yml` independe do agente; skills e comandos nativos são do Claude Code (M-16).
@@ -53,7 +55,7 @@ O upstream (seção 6) e o DDD estratégico (seção 14) são "desenho provisór
 | D9 | Lição do projeto vai para o repo do projeto; lição do kit vira issue no `sdd-kit`, aberta pelo usuário a partir de um rascunho local revisado (17.2); vault pessoal só como cópia opcional | O kit melhora para todos; o projeto guarda o que é dele; nada da empresa sai sem revisão | Tudo no vault pessoal |
 | D10 | Desacoplado da ferramenta de card e da hospedagem de código: operações genéricas, estados do kit, adaptadores, config por projeto | Trocar Linear por ClickUp não mexe no fluxo | Skills que chamam a API da ferramenta |
 | D11 | Primeiros adaptadores: Linear (cards) e GitHub (código, PR, CI) | É o que está em uso. Adaptador sem caso real é abstração sem teste | Vários adaptadores de uma vez |
-| D12 | Todo projeto tem ferramenta de card | Sem adaptador de arquivo local | Cards em markdown no repo |
+| D12 | Todo projeto tem ferramenta de card, ou usa o modo só-PR (`tracker: none`): o PR é o card, sem ticket em lugar nenhum (decidido 2026-12-14, passo 2) | Projeto pessoal sem tracker não pode criar ticket; o PR já guarda corpo, estado e comentários | Cards em markdown no repo |
 | D13 | Cada skill declara o que precisa do ambiente; o `/sdd-kit:flow` confere antes de começar | Funciona local, na VM ou na nuvem sem quebrar no meio | Descobrir a falta no meio da etapa |
 | D14 | Skills escritas para IA, não para humano: imperativas, estruturadas, sem prosa de enfeite, sem passar pelo humanize | Quem lê a skill é o modelo | — |
 | D15 | O planejamento pessoal da semana é uma etapa do kit (3.1), com saída numa página interativa feita com as regras do `sdd-kit-design` | O ciclo diz o que entra; a semana diz quando e por quem | Planejar a semana fora do kit |
@@ -106,7 +108,7 @@ O upstream (seção 6) e o DDD estratégico (seção 14) são "desenho provisór
 
 Sempre pergunta ao usuário, em qualquer trilha: deploy em produção (9b); mensagem a pessoa real (= qualquer canal fora do card, PR e doc do projeto, ou @menção/atribuição a outra pessoa); mudança em segredo ou credencial.
 
-Aprovação do PR = o "sim" do usuário ao merge no 9a, gravado como `pr_comment` com marcador `sdd-kit:approved <sha>`. Vale igual para trilhas sem review. Não depende de aprovação no GitHub (dono único não aprova o próprio PR lá).
+Aprovação do PR = o "sim" do usuário ao merge no 9a, gravado como `pr_comment` com marcador `sdd-kit:approved <sha>`. Uma autorização permanente dada pelo usuário em palavras, para um repositório e só para merge (nunca produção), vale como esse sim: o comentário a cita e nomeia o SHA do head conferido (v2.1). Vale igual para trilhas sem review. Não depende de aprovação no GitHub (dono único não aprova o próprio PR lá).
 
 ## 4. Trilhas
 
@@ -440,7 +442,7 @@ Tipos: `CardRef{id, url, title, kit_state}`; `Card = CardRef + {body, tool_state
 
 ### 10.5 Primeiros adaptadores
 
-Linear (card, por conector), GitHub (code, por `gh`), `command`/`manual` (deploy), Notion (doc, passo 5), Google Calendar (agenda, passo 9), artefatos do claude.ai (página, passo 9).
+Linear (card, por conector), só-PR (card = PR, `tracker: none`), GitHub (code, por `gh`), `command`/`manual` (deploy), Notion (doc, passo 5), Google Calendar (agenda, passo 9), artefatos do claude.ai (página, passo 9).
 
 ### 10.6 Evidência (QA e aceite)
 
@@ -455,11 +457,11 @@ Schema: `schema/sdd-kit.schema.json`, JSON Schema draft 2020-12.
 | Campo | Tipo | Obrigatório | Padrão | Valores |
 |---|---|---|---|---|
 | `version` | inteiro | sim | — | `1` (versão do formato da config, não do kit) |
-| `tracker` | string | sim | — | `linear` |
-| `tracker_scope` | string | sim | — | chave da equipe ou projeto |
+| `tracker` | string | sim | — | `linear`, `none` (modo só-PR) |
+| `tracker_scope` | string | só com `linear` | — | chave da equipe ou projeto; proibido com `none` |
 | `code_host` | string | sim | — | `github` |
 | `language` | string | não | idioma da sessão | BCP 47 (ex.: `pt-BR`) |
-| `states` | mapa kit_state → string | sim | — | chaves obrigatórias de 5.3 |
+| `states` | mapa kit_state → string | só com `linear` | — | chaves obrigatórias de 5.3; proibido com `none` |
 | `risk_areas` | lista de `{path: glob}` ou `{topic: string}` | não | `[]` | glob estilo gitignore |
 | `gate` | string ou lista de strings | sim | — | comandos; verde = todos saem 0 |
 | `generated` | lista de glob | não | lockfiles | fora da conta de tamanho |

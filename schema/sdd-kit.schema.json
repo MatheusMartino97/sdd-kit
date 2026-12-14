@@ -5,88 +5,344 @@
   "description": "Per-project policy for sdd-kit. Committed at the repository root. Format version 1.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "tracker", "tracker_scope", "code_host", "states", "gate"],
+  "required": [
+    "version",
+    "tracker",
+    "code_host",
+    "gate"
+  ],
   "$defs": {
-    "glob": {"type": "string", "minLength": 1},
-    "kitCardState": {"enum": ["captured", "ready", "in_cycle", "in_progress", "in_review", "in_qa", "delivered", "accepted", "released", "blocked", "canceled"]},
-    "kitDocState": {"enum": ["intake", "triaged", "discovering", "shaped", "go", "parked", "killed", "duplicate", "broken_down", "measured"]},
+    "glob": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kitCardState": {
+      "enum": [
+        "captured",
+        "ready",
+        "in_cycle",
+        "in_progress",
+        "in_review",
+        "in_qa",
+        "delivered",
+        "accepted",
+        "released",
+        "blocked",
+        "canceled"
+      ]
+    },
+    "kitDocState": {
+      "enum": [
+        "intake",
+        "triaged",
+        "discovering",
+        "shaped",
+        "go",
+        "parked",
+        "killed",
+        "duplicate",
+        "broken_down",
+        "measured"
+      ]
+    },
     "deployEnv": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "properties": {
-        "kind": {"enum": ["command", "manual"]},
-        "command": {"type": "string", "minLength": 1, "description": "Shell command run at the repo root; receives the ref in SDD_KIT_REF."},
-        "health_url": {"type": "string", "format": "uri"},
-        "version_url": {"type": "string", "format": "uri", "description": "Returns the deployed commit SHA (plain text or JSON with a sha/commit/version field)."}
+        "kind": {
+          "enum": [
+            "command",
+            "manual"
+          ]
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shell command run at the repo root; receives the ref in SDD_KIT_REF."
+        },
+        "health_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "version_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Returns the deployed commit SHA (plain text or JSON with a sha/commit/version field)."
+        }
       },
-      "if": {"properties": {"kind": {"const": "command"}}},
-      "then": {"required": ["command"]}
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "command"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "command"
+        ]
+      }
     }
   },
   "properties": {
-    "version": {"const": 1, "description": "Config format version, not the kit version."},
-    "tracker": {"enum": ["linear"]},
-    "tracker_scope": {"type": "string", "minLength": 1, "description": "Team key or project the kit reads and creates cards in."},
-    "code_host": {"enum": ["github"]},
-    "language": {"type": "string", "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$", "description": "BCP 47 tag for output. Default: the session language."},
+    "version": {
+      "const": 1,
+      "description": "Config format version, not the kit version."
+    },
+    "tracker": {
+      "enum": [
+        "linear",
+        "none"
+      ],
+      "description": "none = PR-only mode: the pull request is the card (adapters/none)."
+    },
+    "tracker_scope": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Team key or project the kit reads and creates cards in."
+    },
+    "code_host": {
+      "enum": [
+        "github"
+      ]
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+      "description": "BCP 47 tag for output. Default: the session language."
+    },
     "states": {
       "type": "object",
       "description": "Kit card state -> tracker state name. Missing optional keys collapse (design 5.3).",
-      "propertyNames": {"$ref": "#/$defs/kitCardState"},
-      "additionalProperties": {"type": "string", "minLength": 1},
-      "required": ["ready", "in_progress", "in_review", "released", "canceled"]
+      "propertyNames": {
+        "$ref": "#/$defs/kitCardState"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": [
+        "ready",
+        "in_progress",
+        "in_review",
+        "released",
+        "canceled"
+      ]
     },
     "risk_areas": {
       "type": "array",
       "default": [],
       "items": {
         "oneOf": [
-          {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"$ref": "#/$defs/glob"}}},
-          {"type": "object", "additionalProperties": false, "required": ["topic"], "properties": {"topic": {"type": "string", "minLength": 1}}}
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/glob"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "topic"
+            ],
+            "properties": {
+              "topic": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         ]
       }
     },
     "gate": {
       "description": "Commands run in order at the repo root; green = every one exits 0.",
       "oneOf": [
-        {"type": "string", "minLength": 1},
-        {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
       ]
     },
-    "generated": {"type": "array", "items": {"$ref": "#/$defs/glob"}, "description": "Excluded from size. Default: common lockfiles."},
-    "size_alarm_factor": {"type": "number", "exclusiveMinimum": 1, "default": 2},
-    "has_ui": {"type": "boolean", "default": false},
-    "ui_paths": {"type": "array", "items": {"$ref": "#/$defs/glob"}},
+    "generated": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/glob"
+      },
+      "description": "Excluded from size. Default: common lockfiles."
+    },
+    "size_alarm_factor": {
+      "type": "number",
+      "exclusiveMinimum": 1,
+      "default": 2
+    },
+    "has_ui": {
+      "type": "boolean",
+      "default": false
+    },
+    "ui_paths": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/glob"
+      }
+    },
     "deploy": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "test": {"$ref": "#/$defs/deployEnv"},
-        "prod": {"$ref": "#/$defs/deployEnv"}
+        "test": {
+          "$ref": "#/$defs/deployEnv"
+        },
+        "prod": {
+          "$ref": "#/$defs/deployEnv"
+        }
       }
     },
     "upstream": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["doc_tool", "location", "states"],
+      "required": [
+        "doc_tool",
+        "location",
+        "states"
+      ],
       "properties": {
-        "doc_tool": {"enum": ["notion"]},
-        "location": {"type": "string", "minLength": 1},
+        "doc_tool": {
+          "enum": [
+            "notion"
+          ]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        },
         "states": {
           "type": "object",
-          "propertyNames": {"$ref": "#/$defs/kitDocState"},
-          "additionalProperties": {"type": "string", "minLength": 1},
-          "required": ["triaged", "go", "parked", "killed"]
+          "propertyNames": {
+            "$ref": "#/$defs/kitDocState"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required": [
+            "triaged",
+            "go",
+            "parked",
+            "killed"
+          ]
         },
-        "outcome_window_days": {"type": "integer", "minimum": 1, "default": 14}
+        "outcome_window_days": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 14
+        }
       }
     },
-    "domain": {"enum": ["off", "glossary", "full"], "default": "off"},
-    "domain_path": {"type": "string", "default": "docs/domain"},
-    "lessons": {"type": "string", "default": "docs/lessons.md"},
-    "calibration": {"enum": ["card_comment", "local", "off"], "default": "card_comment"},
-    "evidence": {"enum": ["card_attachment", "local"], "default": "card_attachment"},
-    "confirm": {"const": "always", "description": "Forces one-click confirmation for everyone in the project."}
-  }
+    "domain": {
+      "enum": [
+        "off",
+        "glossary",
+        "full"
+      ],
+      "default": "off"
+    },
+    "domain_path": {
+      "type": "string",
+      "default": "docs/domain"
+    },
+    "lessons": {
+      "type": "string",
+      "default": "docs/lessons.md"
+    },
+    "calibration": {
+      "enum": [
+        "card_comment",
+        "local",
+        "off"
+      ],
+      "default": "card_comment"
+    },
+    "evidence": {
+      "enum": [
+        "card_attachment",
+        "local"
+      ],
+      "default": "card_attachment"
+    },
+    "confirm": {
+      "const": "always",
+      "description": "Forces one-click confirmation for everyone in the project."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tracker": {
+            "const": "linear"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "tracker_scope",
+          "states"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tracker": {
+            "const": "none"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "tracker_scope"
+              ]
+            },
+            {
+              "required": [
+                "states"
+              ]
+            },
+            {
+              "required": [
+                "evidence"
+              ],
+              "properties": {
+                "evidence": {
+                  "const": "card_attachment"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
 }

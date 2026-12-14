@@ -1,0 +1,46 @@
+---
+name: build
+description: Implement one sdd-kit card on its own branch with small commits and a green gate, then run the pre-PR checks (stage 5 and 5->6). Use when /sdd-kit:flow reaches build or the user runs /sdd-kit:build on a card.
+metadata:
+  sdd-kit:
+    stage: "5"
+    requires: [code_host_auth]
+---
+
+# /sdd-kit:build <card>
+
+`<plugin root>` = two directories above this skill's base directory. Card and code operations per `<plugin root>/adapters/CONTRACT.md`. Read the repo instruction file first; its rules win where stricter.
+
+## 0. Start
+
+1. Input: the card (or, for `trivial` without a card, the confirmed description). Entry: `trivial` from `captured|ready|in_cycle`; `fix` from `ready|in_cycle`.
+2. Branch: if the card already has a branch (PR-only mode `fix`: the head branch of the card's draft PR), check it out and skip the rest of this item. Else `sdd-kit/<card id lowercased or "nocard">-<slug of title, <= 40 chars>` from the default branch (`git symbolic-ref refs/remotes/origin/HEAD`; if unset, `git remote set-head origin -a`). Prefer a new worktree (`git worktree add ../<repo>-<card> -b <branch>`) when the user's checkout has uncommitted changes; never stash or reset the user's work.
+3. `set_state(in_progress)` and append this stage's one event now (`cmd: build · state: in_progress` plus an `owner: {branch, session: user, since}` line). No card yet (`trivial`): hold the event; `sdd-kit:pr` posts it.
+
+## 1. Implement
+
+- Scope: change only what the card asks. Anything else found goes into a new card proposal at the end, never into this diff.
+- Minimal diff: apply `sdd-kit:ponytail` at level `full` for `trivial` and `fix`. Its closing lines (skipped, unchecked, risks) go into the PR body, not the reply.
+- `fix`: test first with `sdd-kit:tdd`. The seam is the one named in the card's acceptance criterion; do not ask the user for seams. Run the new test and keep the line showing it FAIL before the fix and PASS after. A test that never failed proves nothing.
+- `trivial`: no new test unless ponytail's rule asks for one (new non-trivial logic).
+- A failure whose cause the output does not show, or a first fix that did not work: use `sdd-kit:debugging` before the next attempt. Same check failing 3 times for the same cause: stop, push nothing, report the diagnosis and ask.
+- Commits: small, in the repo's commit style; stage only files you changed on purpose (read the staged list before each commit). Never commit `*.mp4`, `*.webm`, `*.gif`, secrets, personal data or machine paths.
+
+## 2. Gate
+
+Run every command of `gate` in order at the repo root; green = all exit 0. Keep each command's last output line. Never make a check pass by editing or deleting a test, weakening an assertion, skipping, or bypassing a hook.
+
+## 3. Alarms
+
+Measure size (tracks.md). Above `size_alarm_factor` × estimate and > 50 lines, or any risk area touched: stop, propose the new track, wait for confirmation (event with `change`).
+
+## 4. Pre-PR checks (5->6)
+
+1. `/simplify` on the diff; apply only fixes inside this card's scope.
+2. `/security-review` (needs `origin/HEAD`; set it with `git remote set-head origin -a`). A finding at HIGH or MEDIUM: fix if inside scope, else stop and show it.
+3. Gate again after any change.
+4. `sdd-kit:verification-before-completion`: no claim without the fresh command output from this step.
+
+## 5. End
+
+No second event. Hand to `sdd-kit:pr`. Report: branch, commits, gate commands with their result lines, fail/pass lines of the new test (fix), and what ponytail skipped.

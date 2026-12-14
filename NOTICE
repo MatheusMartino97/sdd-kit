@@ -5,4 +5,9 @@ Licensed under MIT, except files marked Apache-2.0 or CC-BY-SA-4.0 in their SPDX
 Third-party sources (one entry per upstream: URL, ref, license, copyright line).
 Each copied file keeps its original notice at the top. Reading notes: docs/vendor-review/.
 
-(none yet)
+- obra/superpowers — https://github.com/obra/superpowers @ 522986dabe61efd8bee711a6ffe30df679cf6195 — MIT — Copyright (c) 2025 Jesse Vincent
+  plugins/sdd-kit/skills/verification-before-completion/, portions of plugins/sdd-kit/skills/debugging/
+- mattpocock/skills — https://github.com/mattpocock/skills @ dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf — MIT — Copyright (c) 2026 Matt Pocock
+  plugins/sdd-kit/skills/tdd/, plugins/sdd-kit/skills/grilling/
+- DietrichGebert/ponytail — https://github.com/DietrichGebert/ponytail @ 5cc61361772831d090f2f4c37129580d3be692ff — MIT — Copyright (c) 2026 DietrichGebert
+  plugins/sdd-kit/skills/ponytail/ (SKILL.md only)

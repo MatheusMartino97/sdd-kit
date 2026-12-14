@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MatheusMartino97/sdd-kit/main/schema/user-config.schema.json",
+  "title": "sdd-kit user config",
+  "description": "Personal preferences. Path: $SDD_KIT_CONFIG, else $XDG_CONFIG_HOME/sdd-kit/config.yml, else ~/.config/sdd-kit/config.yml. Policy fields come only from the project config.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": {"const": 1},
+    "confirm": {"enum": ["always", "risky"], "default": "always"},
+    "ideas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["doc_tool", "location"],
+      "properties": {
+        "doc_tool": {"enum": ["notion"]},
+        "location": {"type": "string", "minLength": 1}
+      }
+    },
+    "week": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "calendar": {"type": "string"},
+        "page": {"type": "string"},
+        "work_hours": {"type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d-([01]\\d|2[0-3]):[0-5]\\d$"},
+        "show_event_titles": {"type": "boolean", "default": false},
+        "allowed_projects": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "lessons_copy": {"type": ["string", "null"]}
+  }
+}

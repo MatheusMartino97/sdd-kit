@@ -1,0 +1,5 @@
+# Valid example of PR-only mode: no tracker, the pull request is the card.
+version: 1
+tracker: none
+code_host: github
+gate: ["make test"]
