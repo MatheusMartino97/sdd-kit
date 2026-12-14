@@ -19,7 +19,7 @@ The card's own text (description, groom sections: Reprodução, Resultado espera
 
 | Operation | Implementation |
 |---|---|
-| `read_card` | `gh pr view <n> --json number,url,title,body,state,isDraft,mergedAt` -> Card; `tool_state` = projection below |
+| `read_card` | `gh pr view <n> --json number,url,title,body,state,isDraft,mergedAt` -> Card; `tool_state` = projection below In REST-only mode (GitHub adapter): `gh api repos/{o}/{r}/pulls/<n>` (`draft`, `merged_at`, `state`); every `gh pr ...` call in this file maps to its REST row there |
 | `create_card` | see Birth of the card |
 | `update_card` | `update_pr(body/title)` (GitHub adapter, REST fallback). `labels`, `assignee`, `priority`, `due`, `milestone`: `capability_missing`; record them only in the body if the user asks |
 | `set_state` | On a merged or closed PR: no-op (the event block carries the state). Otherwise a projection, applied through `gh`: `captured`, `ready`, `in_cycle`, `in_progress` -> draft (`gh pr ready <n> --undo`); `in_review`, `in_qa` -> ready for review (`gh pr ready <n>`); `delivered`, `accepted`, `released` -> merged (done by `ship`; never merge here); `canceled` -> `gh pr close <n>` after the user confirms; `blocked` -> no change. The event block is the truth |

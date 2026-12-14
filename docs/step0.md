@@ -21,11 +21,15 @@ Candidatos de Q5 (só registro, nada lido nem copiado): unslop → `0design/unsl
 - gitleaks 8.30.1 (sha256 do tarball conferido) no `pre-push` e no CI; regras extras para e-mail, telefone BR e caminho de máquina com usuário. Testado: as três regras disparam num arquivo de teste fora do repo.
 - Push protection e secret scanning do GitHub ligados antes do primeiro push.
 
-## 0b (não bloqueante): espera o dono
+## 0b (não bloqueante): rodado em 2026-12-14
 
-| # | Experimento | Estado |
-|---|---|---|
-| b | Plugin visível numa sessão na nuvem | espera instalação na conta (claude.ai/customize/plugins). A doc diz: plugin instalado na máquina não vai para a nuvem; `extraKnownMarketplaces` do `.claude/settings.json` do projeto não é lido na nuvem |
-| c | `read_card` na nuvem | espera a sessão na nuvem |
-| d | `gh auth status` na nuvem | espera a sessão na nuvem |
-| g | Marca de artefato sobrevive à republicação | não testado ainda (passo 9 depende) |
+| # | Experimento | Resultado | Consequência no desenho |
+|---|---|---|---|
+| b | Plugin visível numa sessão na nuvem | passa. Mecanismo: marketplace `MatheusMartino97/sdd-kit` adicionado em claude.ai/customize (aba Plugins, Add → Add marketplace) e plugin instalado na conta; só uma sessão aberta **depois** da instalação carrega as skills (uma sessão anterior mostrou zero `sdd-kit:`). Confirmação do dono numa sessão nova | D1 vale. README: instalar na conta e abrir sessão nova |
+| c | `read_card` na nuvem (modo só-PR: ler o PR #5) | passa só pela REST: `gh api repos/<dono>/sdd-kit/pulls/5` devolveu `{"number":5,"state":"closed",...}` depois de anexar o repo à sessão com escrita. `gh pr view` falha: `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` | adaptador GitHub precisa de caminho só REST na nuvem (ver abaixo) |
+| d | `gh auth status` na nuvem | falha: `The token in GH_TOKEN is invalid`; mesmo assim as chamadas REST pelo proxy da sessão funcionam | o requisito `code_host_auth` na nuvem se confere com uma chamada REST (`gh api repos/<repo>`), não com `gh auth status` |
+| g | Marca sobrevive à republicação | passa com a capacidade `db` do artefato: marca `marks/card-1 {done:true}` gravada, página republicada (versão nova), `db_get` devolveu a marca intacta (versão 1). `localStorage` também sobrevive, mas só no navegador de quem marcou | 8.2: a semana guarda marcas no `db` do artefato; `read_page_state` = ler o `db` |
+
+### Consequência para o adaptador GitHub (nuvem)
+
+Na nuvem, toda operação vai pela REST (`gh api`), nunca por `gh pr view|create|merge|ready|edit` (GraphQL bloqueada). Rascunho e pronto para revisão usam as rotas `ccr` do proxy (`POST /repos/{o}/{r}/pulls/{n}/ccr/ready_for_review`, `.../ccr/convert_to_draft`). Detecção: `gh api graphql -f query='{viewer{login}}'` responde 403 → modo REST. Escrito em `adapters/github/ADAPTER.md` (seção "REST-only mode").
