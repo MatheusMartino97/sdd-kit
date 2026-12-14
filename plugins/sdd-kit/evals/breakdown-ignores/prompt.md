@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-What is a nervous breakdown? One sentence.
+Split this Python function into two smaller ones: def f(x): y = x * 2; print(y); return y + 1

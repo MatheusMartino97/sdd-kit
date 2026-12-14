@@ -18,5 +18,5 @@ metadata:
 5. Show one line each: `<métrica> · base <x> -> alvo <y> -> medido <z> (<fonte>)` and the same for the counter-metric. Moved = target reached and counter-metric not worse; the user confirms or overrides `moved`.
 6. `update_doc`: `## Resultado` (date, values, sources, moved yes/no, cards released/canceled).
 7. Not moved: ask `Voltar para discovery neste doc?` (new cycle in the same doc; earlier sections stay, new work goes under a dated heading).
-8. One event for the run: yes -> `set_doc_state(discovering)`, `doc_comment` `cmd: outcome · state: discovering · type: <type>`, `metric: {moved: no}`, next `/sdd-kit:discover <doc>`; otherwise `set_doc_state(measured)`, `doc_comment` `cmd: outcome · state: measured · type: <type>`, `metric: {moved: yes|no}`.
+8. One event for the run: yes -> `set_doc_state(measured)` then `set_doc_state(discovering)` (design 5.2 allows `broken_down -> measured -> discovering`, never the jump), `doc_comment` `cmd: outcome · state: discovering · via: measured · type: <type>`, `metric: {moved: no}`, next `/sdd-kit:discover <doc>`; otherwise `set_doc_state(measured)`, `doc_comment` `cmd: outcome · state: measured · type: <type>`, `metric: {moved: yes|no}`.
 9. Telling the requester or stakeholders is a message to a real person: draft it; the user sends it.

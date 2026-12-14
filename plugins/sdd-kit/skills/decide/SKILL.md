@@ -36,7 +36,7 @@ Show the verdict and every failing line, in the output language. Write it to the
 | Verdict | Next |
 |---|---|
 | `BLOCKED` | State stays `shaped`. Event `cmd: decide · state: shaped · type · verdict: BLOCKED`. Next: `/sdd-kit:shape <doc>` |
-| `NEEDS_CONTEXT` | Ask the user to confirm the return; on yes `set_doc_state(discovering)`; event `state: discovering · verdict: NEEDS_CONTEXT`. Next: `/sdd-kit:discover <doc>` |
+| `NEEDS_CONTEXT` | Ask the user to confirm the return; on yes `set_doc_state(discovering)`; event `state: discovering · verdict: NEEDS_CONTEXT`. Next: `/sdd-kit:discover <doc>`. On no: state unchanged (`shaped`), event `state: shaped · verdict: NEEDS_CONTEXT`; the PRD cannot be approved until a later decide run gets `DONE` or `DONE_WITH_CONCERNS` |
 | `DONE`, `DONE_WITH_CONCERNS` | Ask the decision (step 4) |
 
 ## 4. User decision

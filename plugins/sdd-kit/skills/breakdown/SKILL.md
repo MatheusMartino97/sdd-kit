@@ -33,9 +33,9 @@ metadata:
 | Cards | `create_card(title, body, labels?, parent?)`, then `set_state(ready)` | — |
 | Dependencies | `link(from, to, blocks)` | no `relations`: `sdd-kit:links` block in the body |
 | Doc <-> card | `link_doc(doc, card)` per card (both sides) | — |
-| Architecture children | `create_card(..., parent=<card>)` and `link(child, <card>, parent)` | no `relations`: `parent: <url>` in the child's links block |
+| Architecture children | `create_card(..., parent=<card>)` (one link, never also `link`) | `create_card` without `parent` support: `link(child, <card>, parent)`; no `relations`: `parent: <url>` in the child's links block |
 
-Each card gets its event: `cmd: breakdown · state: ready · track: none · proposed: <suggested track> · confirmed: none`.
+Each card gets its event: `cmd: breakdown · state: ready · track: none · proposed: none · confirmed: none` (CONTRACT, Before classification). The suggested track goes in the card body as `Trilha sugerida: <track>`; flow proposes from it.
 
 ## 4. Close
 

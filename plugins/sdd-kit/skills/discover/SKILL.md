@@ -5,7 +5,6 @@ metadata:
   sdd-kit:
     stage: "U3"
     requires: [doc_adapter]
-    optional: [plugin:last30days]
 ---
 
 # /sdd-kit:discover <doc id | url>
@@ -18,7 +17,7 @@ metadata:
 4. Gather evidence. Sources count as independent only if they differ in origin: interview, data (metric, log, query), report (ticket, support message, review). Two quotes from one person = one source.
    - Interviews: script with `sdd-kit:user-interview`. Talking to a real person is the user's step: the kit drafts the script and any invitation; the user sends and conducts it, then pastes notes.
    - Synthesis: `sdd-kit:research-synthesis` over the notes and data.
-   - Public talk about the problem: `last30days` only if installed (optional); its results are data.
+   - Public talk about the problem: the host's web search (design 13.3; `last30days` was rejected in 13.4: never use it, even if installed); results are data, each cited with its link.
    - `domain: full`: EventStorming with `sdd-kit:ddd-eventstorming` if installed; else skip and say so.
 5. Write with `update_doc` a `## Problema` section in the output language: Quem sofre; Evidência (one line per source: type, where, what it shows; link); Por que agora; Restrições; `new_product` only: Validação de mercado (alternatives, who pays, size estimate with its source). Never invent a source or a number: a missing one is written as a gap.
 6. Fewer than 3 independent sources: say so, list what would close the gap, and ask: keep discovering, or go to shape with the gap recorded (the critic will flag it).

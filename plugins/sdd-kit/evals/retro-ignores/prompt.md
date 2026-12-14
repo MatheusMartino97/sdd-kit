@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-What is a retro gaming console? One sentence.
+Give me three questions for a team retrospective meeting.

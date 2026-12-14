@@ -46,12 +46,23 @@ li.card.done .t{text-decoration:line-through;color:var(--mut)}
 </main>
 <script type="application/json" id="data">{"week":"2026-12-14","generated":"2026-12-14","days":[],"cards":[],"out":[]}</script>
 <script>{
-const D=JSON.parse(document.getElementById('data').textContent);
 const $=id=>document.getElementById(id);
+let D=null;
+try{D=JSON.parse($('data').textContent);if(!D||!Array.isArray(D.days)||!Array.isArray(D.cards)||!Array.isArray(D.out))throw new Error('unexpected shape')}
+catch(err){D=null;console.error('week: page data is invalid',err);$('sync').textContent='Os dados desta página são inválidos. Rode /sdd-kit-design:week de novo para gerar a página.'}
+if(D){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key=id=>String(id).toLowerCase().replace(/[^a-z0-9-]/g,'-');
 const today=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 let marks={},day=D.days.includes(today)?today:(D.days[0]||today),db=null;
+// Storage status shown in #sync. A failed save keeps its message until a later save succeeds.
+const MSG={loading:'Marcas: carregando…',ok:'Marcas salvas na conta: valem em qualquer aparelho.',
+ off:'Marcas NÃO estão sendo salvas: abra esta página no claude.ai com a sua conta.',
+ slow:'Marcas NÃO estão sendo salvas: o armazenamento não respondeu. Abra esta página no claude.ai com a sua conta.',
+ readerr:'Erro ao ler as marcas: o progresso mostrado pode estar errado. Recarregue a página ou entre no claude.ai.'};
+const FAIL='Marca não salva: a mudança foi desfeita. Tente marcar de novo.';
+let state='loading',failMsg=false;
+const show=()=>{$('sync').textContent=failMsg?FAIL+(state==='ok'||state==='loading'?'':' '+MSG[state]):MSG[state]};
 const fmt=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit'})};
 $('title').textContent='Semana de '+fmt(D.week);
 $('days').innerHTML=D.days.map(d=>`<button data-d="${esc(d)}" aria-pressed="${d===day}">${esc(fmt(d))}${d===today?' · hoje':''}</button>`).join('');
@@ -70,11 +81,25 @@ function render(){
  $('dayname').textContent=day===today?'Hoje':fmt(day);$('dk').textContent=dd+' de '+todays.length;$('dbar').style.width=dp+'%';
  $('late').textContent=D.cards.filter(c=>c.due&&c.due<today&&!isDone(c)).length;
 }
-document.querySelector('main').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const v={done:e.target.checked,at:new Date().toISOString()};marks[k]=v;render();
- if(db)db.doc('marks/'+k).set(v).catch(()=>{$('sync').textContent='Marca não salva: sem conexão com o armazenamento.'});});
-render();
-const t=setTimeout(()=>{if(!db)$('sync').textContent='Marcas só neste aparelho (armazenamento indisponível).'},10000);
-claude.use('db').then(x=>{db=x;if(!db){clearTimeout(t);$('sync').textContent='Marcas indisponíveis: entre no claude.ai.';return}
- db.collection('marks').onSnapshot(s=>{clearTimeout(t);marks={};for(const d of s.docs)marks[d.id]=d.data();$('sync').textContent='Marcas salvas na conta: valem em qualquer aparelho.';render()},()=>{$('sync').textContent='Erro ao ler marcas.'})});
+// Writes made before the database resolves wait here (latest value per card, first known previous value).
+const queue=new Map();
+function write(k,v,prev){
+ Promise.resolve().then(()=>db.doc('marks/'+k).set(v)).then(()=>{if(failMsg){failMsg=false;show()}}).catch(err=>{
+  console.error('week: mark not saved',k,err);
+  if(marks[k]===v){if(prev===undefined)delete marks[k];else marks[k]=prev;render()}
+  failMsg=true;show()});
+}
+document.querySelector('main').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const prev=marks[k];const v={done:e.target.checked,at:new Date().toISOString()};marks[k]=v;render();
+ if(db)write(k,v,prev);else queue.set(k,{v,prev:queue.has(k)?queue.get(k).prev:prev});});
+render();show();
+const off=(why,err)=>{console.error('week: marks storage unavailable: '+why,err??'');clearTimeout(t);state='off';show()};
+const t=setTimeout(()=>{if(!db&&state==='loading'){console.error('week: marks storage did not answer in 10 s');state='slow';show()}},10000);
+if(typeof claude==='undefined'||!claude||typeof claude.use!=='function')off('claude is undefined');
+else Promise.resolve().then(()=>claude.use('db')).then(x=>{if(!x){off('claude.use(db) returned nothing');return}
+ db=x;for(const [k,q] of queue)write(k,q.v,q.prev);queue.clear();
+ db.collection('marks').onSnapshot(s=>{clearTimeout(t);marks={};for(const d of s.docs)marks[d.id]=d.data();state='ok';show();render()},
+  err=>{console.error('week: reading marks failed',err);clearTimeout(t);state='readerr';show()});
+}).catch(err=>off('claude.use(db) failed',err));
+}
 }</script>
 </body></html>

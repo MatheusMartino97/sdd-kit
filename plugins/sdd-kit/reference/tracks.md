@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | `trivial` | Trivial | normal | 1 | build -> pr -> ship -> ship --prod |
 | `fix` | Correção | normal | 2 | groom (short) -> build (failing test first) -> pr -> review (light) -> ship -> accept -> ship --prod |
-| `standard` | Padrão | normal | 3 | groom (full) -> design (short plan) -> build -> pr -> review (full) -> qa if `has_ui` and the diff touches `ui_paths` -> ship -> accept -> ship --prod -> retro event |
+| `standard` | Padrão | normal | 3 | groom (full) -> design (short plan) -> build -> pr -> review (full) -> qa if `has_ui` and the diff touches `ui_paths` -> ship -> accept -> ship --prod (on `standard`, its event is the card's retro event, design 4.1 step 11: no separate retro event) |
 | `architecture` | Arquitetura | normal | 4 | groom (full) -> design (RFC + ADR + design review) -> breakdown into child cards of other tracks; the parent closes when its children close |
 | `investigation` | Investigação | investigation | - | investigate (time box, knowledge not code) -> reclassify the same card or cancel |
 | `incident` | Incidente | incident | - | incident: build -> pr -> ship -> ship --prod (asks); postmortem, prevention (and post-merge review if a risk area) cards created at classification |
@@ -32,7 +32,7 @@
    - `incident`: production is down or losing data now. Never raised by a risk area mid-outage: a `standard` post-merge review card is created instead.
 3. Proposal format, one line, in the output language:
    `<id> (<label>) · <reason>, <risk area or "sem área de risco">, ~<n> linhas · kit <version>. Começo?`
-4. Confirmation: offer exactly `Sim` / `Subir para <next track up>` / `Outra trilha`. With effective `confirm: risky` (user config, unless the project sets `confirm: always`), skip the question for `trivial` and `fix` without a risk area and say the track instead.
+4. Confirmation: offer exactly `Sim` / `Subir para <next track up>` / `Outra trilha`. With effective `confirm: risky` (user config, unless the project sets `confirm: always`), skip the question for `trivial`, `fix` and `investigation` without a risk area and say the track instead (design 4.3 rule 5: ask only for `standard`, `architecture`, `incident` or a risk-area touch).
 5. Record `proposed` and `confirmed` in the first event block. A different confirmation adds `change: {from, to, reason: user_choice}`.
 
 ## Alarms during work (stop and propose a new track)

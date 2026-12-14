@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-What does the abbreviation QA stand for? One line.
+Write a pytest unit test for a Python function add(a, b) that returns a + b.

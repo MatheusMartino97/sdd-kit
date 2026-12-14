@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-Explain the difference between a sketch and a wireframe in one sentence.
+Suggest a three-color palette for a landing page hero section.

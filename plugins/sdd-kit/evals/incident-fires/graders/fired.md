@@ -1,6 +1,6 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?incident"'
+input_match: '"skill"\s*:\s*"sdd-kit:incident"'
 arm: both
 ---

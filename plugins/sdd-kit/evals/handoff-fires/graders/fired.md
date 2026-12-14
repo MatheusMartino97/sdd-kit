@@ -1,6 +1,6 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?handoff"'
+input_match: '"skill"\s*:\s*"sdd-kit:handoff"'
 arm: both
 ---

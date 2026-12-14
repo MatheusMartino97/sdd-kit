@@ -122,4 +122,127 @@ rc=0; python3 "$lint" "$tmp/nope" 2>/dev/null || rc=$?
 [ "$rc" = 1 ] || fail "missing directory: expected exit 1"
 rc=0; python3 "$lint" "$good" --level bogus 2>/dev/null || rc=$?
 [ "$rc" = 1 ] || fail "bad argument: expected exit 1"
+# ---- helper: <dir> must exit 1 with a <rule> violation and no traceback
+expect() { # expect <name> <dir> <rule> [args...]
+  local name="$1" dir="$2" rule="$3"; shift 3
+  local rc=0; python3 "$lint" "$dir" "$@" 2>"$tmp/x.err" >/dev/null || rc=$?
+  [ "$rc" = 1 ] || { cat "$tmp/x.err"; fail "$name: expected exit 1, got $rc"; }
+  ! grep -q Traceback "$tmp/x.err" || { cat "$tmp/x.err"; fail "$name: traceback"; }
+  grep -q ": $rule: " "$tmp/x.err" || { cat "$tmp/x.err"; fail "$name: no '$rule' violation"; }
+}
+mapdir() { # mapdir <name>; the map text on stdin
+  mkdir -p "$tmp/$1"; cat > "$tmp/$1/context-map.yaml"; echo "$tmp/$1"
+}
+
+# ---- context-name: bad slug, duplicate, non-mapping entry
+d="$(mapdir names <<'EOF'
+version: 1
+contexts:
+  - name: Billing_Core
+    classification: core
+    external: true
+  - name: ok
+    classification: core
+    external: true
+  - name: ok
+    classification: core
+    external: true
+  - just-a-string
+EOF
+)"
+expect names "$d" context-name
+[ "$(grep -c ': context-name: ' "$tmp/x.err")" = 3 ] || { cat "$tmp/x.err"; fail "names: expected 3 context-name violations"; }
+
+# ---- term-target: a term superseded by itself
+mkdir -p "$tmp/self/contexts/a"
+printf '**Bill**:\n_Status_: superseded → **Bill**\n' > "$tmp/self/contexts/a/glossary.md"
+expect self-supersede "$tmp/self" term-target --level glossary
+grep -q 'superseded by itself' "$tmp/x.err" || fail "self-supersede: wrong message"
+
+# ---- YAML subset rejections
+d="$(mapdir tab <<EOF
+version: 1
+contexts:
+$(printf '\t')- name: a
+EOF
+)"
+expect tab-indent "$d" map-parse
+grep -q 'tab in indentation' "$tmp/x.err" || fail "tab-indent: wrong message"
+d="$(mapdir dupkey <<'EOF'
+version: 1
+version: 1
+EOF
+)"
+expect duplicate-key "$d" map-parse
+grep -q 'duplicate key' "$tmp/x.err" || fail "duplicate-key: wrong message"
+d="$(mapdir docs <<'EOF'
+---
+version: 1
+---
+version: 1
+EOF
+)"
+expect multiple-documents "$d" map-parse
+grep -q 'multiple documents' "$tmp/x.err" || fail "multiple-documents: wrong message"
+d="$(mapdir flowmap <<'EOF'
+version: 1
+contexts:
+  - {name: a, classification: core}
+EOF
+)"
+expect flow-mapping "$d" map-parse
+grep -q 'flow mappings' "$tmp/x.err" || fail "flow-mapping: wrong message"
+
+# ---- top-level keys and version
+d="$(mapdir topkey <<'EOF'
+version: 1
+contexts: []
+relations: []
+teams: []
+EOF
+)"
+expect unknown-key "$d" map-parse
+grep -q "unknown top-level key 'teams'" "$tmp/x.err" || fail "unknown-key: wrong message"
+d="$(mapdir v2 <<'EOF'
+version: 2
+contexts: []
+EOF
+)"
+expect version-2 "$d" map-parse
+grep -q 'version must be 1' "$tmp/x.err" || fail "version-2: wrong message"
+d="$(mapdir vtrue <<'EOF'
+version: true
+EOF
+)"
+expect version-true "$d" map-parse
+
+# ---- a non-scalar relation end is a violation, never a traceback (also with --mermaid)
+d="$(mapdir listend <<'EOF'
+version: 1
+contexts:
+  - name: a
+    classification: core
+    external: true
+  - name: b
+    classification: core
+    external: true
+relations:
+  - upstream: [a, b]
+    downstream: b
+    pattern: [conformist, [x]]
+    owner: [team]
+EOF
+)"
+expect list-end-parse "$d" map-parse
+sed -i 's/pattern: \[conformist, \[x\]\]/pattern: conformist/' "$d/context-map.yaml"
+expect list-end "$d" relation-ends
+grep -q 'not a single context name' "$tmp/x.err" || fail "list-end: wrong message"
+expect list-end-owner "$d" relation-owner
+expect list-end-mermaid "$d" relation-ends --mermaid
+
+# ---- --require-terms and --mermaid with --level glossary
+expect no-terms "$tmp/empty" no-terms --level glossary --require-terms
+python3 "$lint" "$good" --level glossary --require-terms 2>/dev/null || fail "good fixture, --require-terms: expected exit 0"
+rc=0; python3 "$lint" "$good" --level glossary --mermaid 2>"$tmp/x.err" || rc=$?
+[ "$rc" = 1 ] && grep -q -- '--mermaid needs --level full' "$tmp/x.err" || fail "--mermaid with --level glossary: expected exit 1 and a message"
 echo "PASS: domain-lint"

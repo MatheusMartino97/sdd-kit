@@ -26,16 +26,17 @@ The official `astryx` plugin (pinned, optional) holds the same role. Where its t
 
 - Kit pin: `@astryxdesign/core`, `@astryxdesign/cli` and `@astryxdesign/theme-*` at `0.7.24`, exact (no `^` or `~`), recorded in the lockfile. A project already on Astryx keeps its version; the CLI matches Core exactly.
 - The npm package named `astryx` (unscoped) is not Meta's. Never install it.
-- Never `npm i -g` anything, even when the CLI or the plugin text says so. Run the project's CLI: `pnpm exec astryx`, `npx astryx` or `npm exec astryx` inside the project. A version bump is a maintainer decision after reading the diff.
+- Never `npm i -g` anything, even when the CLI or the plugin text says so. Run only the project's local CLI: first check `node_modules/.bin/astryx` exists and `node_modules/@astryxdesign/cli/package.json` has version `0.7.24` (or the project's pinned version); then `<pm> exec astryx` (`pnpm exec`, `yarn exec`, `npm exec --no`). Never `npx astryx` or `npm exec astryx` without `--no`: with no local CLI they fetch the unscoped `astryx` package from the registry. CLI missing: propose adding it (Setup) and stop. A version bump is a maintainer decision after reading the diff.
 
 ## Setup (new Astryx project)
 
 ```bash
 # React 19 or later is required.
-<pm> add @astryxdesign/core@0.7.24 @stylexjs/stylex @astryxdesign/theme-neutral@0.7.24
+<pm> add @astryxdesign/core@0.7.24 @stylexjs/stylex@<exact version from @astryxdesign/core@0.7.24 peerDependencies> @astryxdesign/theme-neutral@0.7.24
 <pm> add -D @astryxdesign/cli@0.7.24
 ```
 
+- Adding dependencies changes the project: show the exact command and the lockfile effect, and run it only after the user's yes. Every version exact.
 - `astryx init` writes a managed Astryx block into `AGENTS.md` and the Claude Code file (`CLAUDE.md` or `.claude/CLAUDE.md`). Those are instruction files: ask the user before running it, show what it will write, and run it only after a yes. Never `astryx init --user`: it writes skills in the home folder.
 - Verify with `astryx doctor` (exit 0 = ok; warnings are fine).
 - Do not invent Node or React floors beyond React 19; let `astryx doctor` name environment problems.

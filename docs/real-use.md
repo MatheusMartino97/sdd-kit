@@ -34,3 +34,21 @@ Pergunta: por que o hook de pre-push recusou um push cujos commits não tinham n
 | Adaptador GitHub na nuvem só pela REST | teste 0b | melhoria | não | feito neste PR (modo só REST); a conformidade REST fica para uma sessão na nuvem |
 
 Em modo só-PR, os dois primeiros virariam PRs rascunho. Ficaram sem PR nesta rodada, por pedido do dono.
+
+## Review completo deste PR (passo 3, modo `standard`)
+
+Rodado sobre o diff inteiro do branch (166 arquivos, head `50e7036`), com três subagentes independentes que receberam só o card, o diff, um checkout destacado e as regras do repo: um revisor de critérios e regras (com execução dos testes), o `silent-failure-hunter` e o `pr-test-analyzer` do próprio kit.
+
+| Revisor | Achados | Bloqueantes | Veredito |
+|---|---|---|---|
+| Critérios, regras, correção | 24 | — (4 de segurança: F1, F2, F6, F7) | BLOCKED |
+| Falhas silenciosas | 12 | 1 (escape da página da semana) | BLOCKED |
+| Cobertura de teste | 14 | 3 (sem teste para os critérios 1, 2 e 5) | BLOCKED |
+
+O que mudou por causa deles:
+- Segurança: `discover` não usa mais `last30days` (rejeitada em 13.4); a página da semana escapa `<` como `<`; `qa` só sobe o app de PR do próprio repo e autor do time, senão pergunta; o guia do astryx só roda o CLI local (nunca `npx astryx`, que puxaria o pacote de outro dono) e pede antes de adicionar dependência.
+- Máquina de estados: rota do RFC de `architecture` (o card fica `in_progress` durante o PR de docs); evento de retro do `standard` é o do `ship --prod`; card de review pós-incidente com rota própria; fechamento do pai `architecture` também quando o último filho é cancelado; `breakdown` grava `proposed: none`; `outcome` passa por `measured`; um evento por execução em `design`, `intake` e no adapter do Notion.
+- Scripts: `calibration.py` junta o arquivo local, conta cards e não eventos, usa o evento de classificação, mediana certa, lista blocos malformados; `domain-lint.py` não quebra com valor não escalar, recusa chave desconhecida e exige termos no gate; página da semana não engole falha de gravação.
+- Testes: `tests/kit-structure.sh` (comandos de 13.1, cláusula de dados em toda skill, licenças e NOTICE, CC-BY-SA só onde pode, linhas deste arquivo); o CI passa a rodar os testes; par de evals de `domain`; evals de disparo presos ao prefixo do plugin; sete evals de não disparo trocados por pedidos vizinhos de dev.
+
+Validação: os achados foram conferidos no código antes da correção (o do escape com `od -c`). Segunda rodada de review sobre o head corrigido: ver abaixo.

@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-How many days are in a lunar cycle? One number.
+In one line, what is the difference between a sprint and a cycle?

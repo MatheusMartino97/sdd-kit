@@ -9,7 +9,7 @@ metadata:
 
 # /sdd-kit:review <pr>
 
-Mode by confirmed track: `fix`, `incident` post-merge -> light; `standard` -> full. Read-only in both: never edit code or push to the branch.
+Mode by confirmed track: `fix`, `incident` post-merge -> light; `standard` -> full. Post-incident review card (`standard`, body line `sdd-kit:reviews <pr url>`, made by `sdd-kit:incident`): full mode on that merged PR's diff, where the card's text replaces the approved plan (no plan required), execution only in a local checkout, never production; it ends with each kept finding as a new `fix` card (`relates` to the incident card), `set_state(released)` on the review card and the event `cmd: review · state: released`, then the CONTRACT parent check. `sdd-kit:flow` on such a card runs only this. Read-only in both: never edit code or push to the branch.
 
 # Light mode (tracks `fix`, `incident` post-merge)
 

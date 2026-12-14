@@ -12,9 +12,21 @@ done
 bash tests/card-cleanup.sh
 bash tests/calibration.sh
 bash tests/domain-lint.sh
-python3 scripts/sdd-kit-domain-lint.py docs/domain --level glossary
+bash tests/kit-structure.sh
+python3 scripts/sdd-kit-domain-lint.py docs/domain --level glossary --require-terms
 cmp -s scripts/sdd-kit-domain-lint.py plugins/sdd-kit/scripts/domain-lint.py || { echo "gate: scripts/sdd-kit-domain-lint.py differs from the plugin copy" >&2; exit 1; }
-if git ls-files | grep -E '\.(mp4|webm|gif)$'; then echo "gate: video or gif committed (design 10.6)" >&2; exit 1; fi
+files=$(git ls-files)
+if grep -E '\.(mp4|webm|gif)$' <<<"$files"; then echo "gate: video or gif committed (design 10.6)" >&2; exit 1; fi
+# Optional private denylist (terms that must never be committed). The file lives outside the repo;
+# a hit prints file:line only, never the matched term.
+denylist="${SDD_KIT_DENYLIST:-$HOME/.config/sdd-kit/denylist.txt}"
+if [ -f "$denylist" ]; then
+  hits=$(git ls-files -z | xargs -0 grep -n -i -I -F -f "$denylist" -- | cut -d: -f1,2 || true)
+  if [ -n "$hits" ]; then echo "gate: denylisted term found at:" >&2; echo "$hits" >&2; exit 1; fi
+  echo "denylist: clean"
+else
+  echo "denylist: skipped (no file)"
+fi
 claude plugin validate . >/dev/null
 for p in plugins/*/; do claude plugin validate "$p" >/dev/null; done
 gitleaks git --no-banner --redact --config .gitleaks.toml . 2>&1 | tail -1

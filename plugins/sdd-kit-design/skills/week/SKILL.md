@@ -36,7 +36,7 @@ The page lives in the user's personal claude.ai account. For a project not yet i
 ## 4. Publish
 
 1. Data JSON: `{week, generated, days:[ISO dates Mon..Fri], cards:[{id, title, url, state, due, day, executor: me|agent, hours}], out:[{id, title, reason}]}`. Only those fields. Event titles never enter the page.
-2. Copy `<design root>/templates/week.html` to a temp file outside any repo and replace the content of `<script type="application/json" id="data">` with the JSON (escape every `<` as `<`). Do not change the template otherwise.
+2. Copy `<design root>/templates/week.html` to a temp file outside any repo and replace the content of `<script type="application/json" id="data">` with the JSON (escape every `<` in the JSON text as `\u003c`, and U+2028 and U+2029 as `\u2028` and `\u2029`, so a title can never close the script element; check that `</` no longer appears inside the block). Do not change the template otherwise.
 3. No `week.page` in the user config: `publish_page` (title `Semana <date>`, icon `calendar`), then store the slug in `week.page`. Else `update_page(week.page)`. Marks stay in the page's `db` and survive.
 4. Return the link in one line. Never share the page; sharing is the user's click.
 

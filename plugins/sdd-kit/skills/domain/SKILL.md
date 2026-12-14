@@ -44,14 +44,14 @@ relations:
 
 ### CONTEXT.md
 
-YAML frontmatter with the field names of `<plugin root>/templates/ddd/bounded-context-canvas.md` and the user's values only, no guidance comments; `strategic_classification.domain` equals the map. Body: `# <name>` and the purpose paragraph. Templates are cited by path, never copied into the product repo:
+YAML frontmatter with the field names of `<plugin root>/templates/ddd/bounded-context-canvas.md` and the user's values only, no guidance comments; `strategic_classification.domain` equals the map. Body: `# <name>` and the purpose paragraph. Templates are cited by path, never copied into the product repo.
 
 ## init
 
 Creates the layout, once, in its own card and PR (design 14.1). Requirements: `card_adapter`, `code_host_auth` (config.md).
 
 1. `<domain_path>/context-map.yaml` already exists -> say so and stop (nothing to init; use `apply`).
-2. Card: the one given, else propose title `Domínio: estrutura inicial em <domain_path>` and `create_card` after the user confirms (PR-only mode: the draft PR is the card, `adapters/none`). Branch, worktree and the first event follow `sdd-kit:build` section 0, with `cmd: domain` in the event.
+2. Card: the one given, else propose title `Domínio: estrutura inicial em <domain_path>` and `create_card` after the user confirms (PR-only mode: the draft PR is the card, `adapters/none`). Classify it here (tracks.md: proposal and one-click confirmation; init changes the gate, so `fix` is the floor unless a risk area raises it). The content is fully specified by this skill, so the card is created or set `ready` (no groom). Branch and worktree follow `sdd-kit:build` section 0; this run's one event carries the classification: `cmd: domain · state: in_progress · track: <confirmed> · proposed: <proposed> · confirmed: <confirmed>` plus the `owner` line. `apply` does the same.
 3. Write:
    - `<domain_path>/context-map.yaml`: `version: 1`, `contexts: []`, `relations: []`, and a first comment line pointing to this format (`# sdd-kit context map: format in the sdd-kit domain skill`).
    - `<domain_path>/contexts/.gitkeep`.
@@ -89,4 +89,4 @@ Writes the DDD proposal of a PRD (sections "EventStorming"/"Domínio" made by `d
 
 ## Event
 
-`init` and `apply` append exactly one event when they start work on the card (`cmd: domain · state: in_progress`, plus the `owner` line), per CONTRACT; `sdd-kit:pr` and the later stages append their own. `lint` and `glossary` append none.
+`init` and `apply` append exactly one event when they start work on the card (`cmd: domain · state: in_progress` with the classification fields, plus the `owner` line), per CONTRACT; `sdd-kit:pr` and the later stages append their own. `lint` and `glossary` append none.

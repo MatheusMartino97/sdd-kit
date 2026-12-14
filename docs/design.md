@@ -174,7 +174,7 @@ change: {from: fix, to: standard, reason: risk_area}
 outcome: {review_blocker: 0, rework: 0, test_env_bug: 0}
 ```
 
-- `reason` é enum: `size`, `risk_area`, `unknown`, `scope_change`, `user_choice`. Sem texto livre, sem nome de pessoa.
+- `reason` é enum: `size`, `risk_area`, `unknown`, `scope_change`, `user_choice`; num cancelamento valem também `moved_upstream` e `children_canceled` (v2.2). Sem texto livre, sem nome de pessoa.
 - Destino por `calibration` (11.1): `card_comment` (padrão, D21) ou `local` (`~/.local/share/sdd-kit/calibration/<projeto>.jsonl`) para tracker compartilhado com cliente ou público; `off` desliga.
 - Comparar projetos: só o resumo numérico sai da ferramenta, nunca texto do card.
 - Bug achado no ambiente de teste depois do aceite: volta o card a `in_progress` e soma `test_env_bug`. Depois de `released`: card novo `fix` ligado (`relates`) e evento no card original.
@@ -202,9 +202,9 @@ Estados: `captured`, `ready`, `in_cycle`, `in_progress`, `in_review`, `in_qa`, `
 | `accepted`; `delivered` (`trivial`); `in_review` (`incident`, com merge) | `released` | ship --prod | usuário, sempre | saúde ok; versão em produção = SHA | `deploy(prod)`, `health`, `deployed_version` |
 | não terminal | `blocked` | qualquer | agente, com motivo | estado anterior gravado no evento | `set_state`, `comment` |
 | `blocked` | estado anterior | flow | usuário ou agente | dependência resolvida | `set_state` |
-| não terminal | `canceled` | flow, groom, investigate, plan-cycle | usuário | motivo do enum | `set_state`, `comment` |
+| não terminal | `canceled` | flow, groom, investigate, plan-cycle; intake só para card `upstream-pending` levado a doc (`moved_upstream`); fechamento de pai `architecture` (`children_canceled`) | usuário | motivo do enum | `set_state`, `comment` |
 
-- Pai `architecture`: fica `in_progress`; vai a `released` quando todos os filhos são terminais e ao menos um é `released`, ou a `canceled` se todos foram cancelados. Quem fecha: o `ship --prod` do último filho (`list_links(pai)`).
+- Pai `architecture`: fica `in_progress`; vai a `released` quando todos os filhos são terminais e ao menos um é `released`, ou a `canceled` se todos foram cancelados. Quem fecha: o comando que leva o último filho a terminal (`ship --prod`, ou um cancelamento), pela verificação de pai do CONTRACT.
 - `investigation`: o card fica `in_progress` durante o prazo; no fim, nova trilha no mesmo card ou `canceled`.
 - `captured` é só do card; `intake` é só do doc (o card nunca passa por `intake`).
 

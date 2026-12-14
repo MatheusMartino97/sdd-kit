@@ -1,17 +1,31 @@
 #!/usr/bin/env python3
 """Summarize sdd-kit event blocks into retro metrics (design 4.6, 8.3, 19).
 
-Input (stdin or file): JSON list of {"card": "<id>", "comments": [{"body": str, "created_at": ISO}]}
-or, with --jsonl, the local calibration file (one JSON object per event with card, ts, kit, cmd,
-state, track, proposed, confirmed, change?, outcome?). Output: one JSON object with the metrics.
-Stdlib only.
+Usage: calibration.py [COMMENTS_JSON] [--jsonl LOCAL_JSONL]
+
+COMMENTS_JSON (a file, or stdin when omitted): JSON list of
+  {"card": "<id>", "comments": [{"body": str, "created_at": ISO}]}
+LOCAL_JSONL (optional): the `calibration: local` file, one JSON object per line with card, ts and
+any of change, outcome, approved. Each line is merged into the event of the same card it belongs
+to (the newest card event at or before its ts; a line with no such event stands alone).
+
+Output: one JSON object with the metrics. A card counts from its classification event (the first
+event whose confirmed is not none); a card without one is left out and counted in `unclassified`.
+Problems with the input (malformed blocks, bad jsonl lines, changes without a known reason) go to
+stderr and never stop the run. Stdlib only.
 """
-import json, re, sys
+import argparse, json, re, statistics, sys
 from datetime import datetime
 
 MARK = "<!-- sdd-kit:event v1 -->"
 FIRST = re.compile(r"kit: (?P<kit>\S+) · cmd: (?P<cmd>.+?) · state: (?P<state>\S+) · track: (?P<track>\S+) · proposed: (?P<proposed>\S+) · confirmed: (?P<confirmed>\S+)")
 KV = re.compile(r"(\w+): ([^,}]+)")
+REASONS = {"size", "risk_area", "unknown", "scope_change", "user_choice"}
+MERGED_KEYS = ("change", "outcome", "approved")
+
+
+def warn(msg):
+    print("calibration: " + msg, file=sys.stderr)
 
 
 def parse_map(line):
@@ -19,25 +33,55 @@ def parse_map(line):
     return {k: v.strip() for k, v in KV.findall(inner)}
 
 
-def events_from_comments(cards):
+def to_int(v, where):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        warn(f"{where}: outcome value {v!r} is not an integer, counted as 0")
+        return 0
+
+
+def clean_outcome(o, where):
+    if not isinstance(o, dict):
+        warn(f"{where}: outcome is not a mapping, ignored")
+        return {}
+    return {k: to_int(v, where) for k, v in o.items()}
+
+
+def events_from_comments(cards, stats):
     out = []
+    if not isinstance(cards, list):
+        warn("comments JSON is not a list; no events read")
+        return out
     for c in cards:
-        for cm in c.get("comments", []):
-            body = cm.get("body", "")
-            if not body.startswith(MARK):
+        if not isinstance(c, dict) or "card" not in c:
+            warn("an entry of the comments JSON has no card; skipped")
+            continue
+        for cm in c.get("comments") or []:
+            if not isinstance(cm, dict):
                 continue
-            lines = body.splitlines()[1:]
-            m = FIRST.match(lines[0].strip()) if lines else None
-            if not m:
-                continue
-            ev = dict(m.groupdict(), card=c["card"], ts=cm.get("created_at"))
-            for ln in lines[1:]:
-                ln = ln.strip()
-                if ln.startswith("change:"):
-                    ev["change"] = parse_map(ln)
-                elif ln.startswith("outcome:"):
-                    ev["outcome"] = {k: int(v) for k, v in parse_map(ln).items()}
-            out.append(ev)
+            body = cm.get("body") or ""
+            created = cm.get("created_at")
+            where = f"card {c['card']}, created_at {created}"
+            for block in body.split(MARK)[1:]:
+                lines = block.splitlines()
+                if lines and not lines[0].strip():
+                    lines = lines[1:]
+                m = FIRST.match(lines[0].strip()) if lines else None
+                if not m:
+                    stats["skipped_malformed"] += 1
+                    warn(f"malformed event block skipped: {where}")
+                    continue
+                ev = dict(m.groupdict(), card=c["card"], ts=created)
+                for ln in lines[1:]:
+                    ln = ln.strip()
+                    if ln.startswith("change:"):
+                        ev["change"] = parse_map(ln)
+                    elif ln.startswith("outcome:"):
+                        ev["outcome"] = clean_outcome(parse_map(ln), where)
+                    elif ln.startswith("approved:"):
+                        ev["approved"] = ln.split(":", 1)[1].strip()
+                out.append(ev)
     return out
 
 
@@ -45,37 +89,103 @@ def ts(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def summarize(events):
+def ts_key(s):
+    try:
+        return ts(s).timestamp() if s else float("-inf")
+    except (AttributeError, TypeError, ValueError):
+        return float("-inf")
+
+
+def merge_jsonl(events, raw):
     by_card = {}
     for e in events:
         by_card.setdefault(e["card"], []).append(e)
-    cards, changed, mid_work, reasons = 0, 0, 0, {}
+    for n, line in enumerate(raw.splitlines(), 1):
+        if not line.strip():
+            continue
+        where = f"jsonl line {n}"
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            warn(f"{where}: not JSON; skipped")
+            continue
+        if not isinstance(rec, dict):
+            warn(f"{where}: not an object; skipped")
+            continue
+        missing = [k for k in ("card", "ts") if not rec.get(k)]
+        if missing:
+            warn(f"{where}: missing {', '.join(missing)}; skipped")
+            continue
+        if not any(k in rec for k in MERGED_KEYS):
+            warn(f"{where}: no change, outcome or approved; skipped")
+            continue
+        frag = {}
+        if "change" in rec:
+            ch = rec["change"]
+            if not isinstance(ch, dict):
+                warn(f"{where}: change is not a mapping; kept without a reason")
+            frag["change"] = {k: str(v) for k, v in ch.items()} if isinstance(ch, dict) else {}
+        if "outcome" in rec:
+            frag["outcome"] = clean_outcome(rec["outcome"], where)
+        if "approved" in rec:
+            frag["approved"] = rec["approved"]
+        card = str(rec["card"])
+        t = ts_key(rec["ts"])
+        before = [e for e in by_card.get(card, []) if "state" in e and ts_key(e.get("ts")) <= t]
+        if before:
+            target = max(before, key=lambda e: ts_key(e.get("ts")))
+            if not any(k in target for k in frag):
+                target.update(frag)
+                continue
+            warn(f"{where}: the matching event of card {card} already has these lines; kept as a separate event")
+        ev = dict(frag, card=card, ts=rec["ts"])
+        events.append(ev)
+        by_card.setdefault(card, []).append(ev)
+    return events
+
+
+def summarize(events, stats):
+    by_card = {}
+    for e in events:
+        by_card.setdefault(e["card"], []).append(e)
+    cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
     for card, evs in by_card.items():
-        evs.sort(key=lambda e: e.get("ts") or "")
+        evs.sort(key=lambda e: ts_key(e.get("ts")))
+        ci = next((i for i, e in enumerate(evs) if e.get("confirmed", "none") != "none"), None)
+        if ci is None:
+            unclassified += 1
+            continue
         cards += 1
-        track = evs[-1]["track"]
-        first = evs[0]
-        if first["proposed"] != first["confirmed"] or any("change" in e for e in evs):
+        cls = evs[ci]
+        track = next((e["track"] for e in reversed(evs) if e.get("track")), cls["confirmed"])
+        if cls["proposed"] != cls["confirmed"] or any(e.get("change") is not None for e in evs):
             changed += 1
-        for e in evs:
+        moved = False
+        for i, e in enumerate(evs):
             ch = e.get("change")
-            if ch:
-                reasons[ch.get("reason", "?")] = reasons.get(ch.get("reason", "?"), 0) + 1
-                if ch.get("reason") != "user_choice":
-                    mid_work += 1
+            if ch is not None:
+                reason = ch.get("reason")
+                if reason not in REASONS:
+                    warn(f"card {card}, ts {e.get('ts')}: change with missing or unknown reason {reason!r}; not counted")
+                else:
+                    reasons[reason] = reasons.get(reason, 0) + 1
+                    if i > ci and reason != "user_choice":
+                        moved = True
             o = e.get("outcome") or {}
             blockers[track] = blockers.get(track, 0) + o.get("review_blocker", 0)
             rework += o.get("rework", 0)
             bugs += o.get("test_env_bug", 0)
-        start = next((e for e in evs if e["state"] == "in_progress" and e.get("ts")), None)
-        end = next((e for e in evs if e["state"] == "released" and e.get("ts")), None)
+        mid_work += moved
+        start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
+        end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
             lead.setdefault(track, []).append((ts(end["ts"]) - ts(start["ts"])).total_seconds() / 3600)
-    med = {t: sorted(v)[len(v) // 2] for t, v in lead.items()}
     pct = lambda n: round(100 * n / cards, 1) if cards else None
     return {
         "cards": cards,
+        "unclassified": unclassified,
+        "skipped_malformed": stats["skipped_malformed"],
         "confirmed_without_change_pct": pct(cards - changed),
         "reclassified_mid_work_pct": pct(mid_work),
         "changes_by_reason": reasons,
@@ -83,21 +193,30 @@ def summarize(events):
         "rework": rework,
         "test_env_bugs": bugs,
         "bug_rate_pct": pct(bugs),
-        "median_lead_time_hours_by_track": {t: round(v, 1) for t, v in med.items()},
+        "median_lead_time_hours_by_track": {t: round(statistics.median(v), 1) for t, v in lead.items()},
         "targets": {"confirmed_without_change_pct": ">= 80", "reclassified_mid_work_pct": "<= 15", "bug_rate_pct": "<= 10"},
     }
 
 
 def main(argv):
-    jsonl = "--jsonl" in argv
-    paths = [a for a in argv if not a.startswith("--")]
-    raw = open(paths[0]).read() if paths else sys.stdin.read()
-    if jsonl:
-        events = [json.loads(l) for l in raw.splitlines() if l.strip()]
-    else:
-        events = events_from_comments(json.loads(raw))
-    print(json.dumps(summarize(events), ensure_ascii=False, indent=2))
+    ap = argparse.ArgumentParser(prog="calibration.py", description="Retro metrics from sdd-kit event blocks.")
+    ap.add_argument("comments", nargs="?", metavar="COMMENTS_JSON", help="comments JSON file (default: stdin)")
+    ap.add_argument("--jsonl", metavar="LOCAL_JSONL", help="local calibration JSONL to merge")
+    args = ap.parse_args(argv)
+    raw = open(args.comments, encoding="utf-8").read() if args.comments else sys.stdin.read()
+    stats = {"skipped_malformed": 0}
+    try:
+        cards = json.loads(raw) if raw.strip() else []
+    except json.JSONDecodeError as e:
+        warn(f"comments JSON is invalid: {e}")
+        return 1
+    events = events_from_comments(cards, stats)
+    if args.jsonl:
+        with open(args.jsonl, encoding="utf-8") as f:
+            events = merge_jsonl(events, f.read())
+    print(json.dumps(summarize(events, stats), ensure_ascii=False, indent=2))
+    return 0
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

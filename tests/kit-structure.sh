@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Structural checks of the kit: command registry vs skills, events, data clauses, licenses,
+# CC-BY-SA placement and the real-use table. No network.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+errors=0
+bad() { echo "FAIL: $1"; errors=$((errors + 1)); }
+
+# ---- 1. every command of design 13.1 has its SKILL.md
+cmds=$(awk '/^### 13\.1 /{f=1; next} f && /^#/{exit} f' docs/design.md \
+  | grep -oE '^\| `/[a-z0-9-]+:[a-z0-9-]+' | sed 's/^| `\///' || true)
+[ -n "$cmds" ] || { echo "FAIL: no command parsed from docs/design.md section 13.1"; exit 1; }
+n=0; missing=""
+for c in $cmds; do
+  plugin=${c%%:*}; cmd=${c#*:}; skill="plugins/$plugin/skills/$cmd/SKILL.md"
+  n=$((n + 1))
+  [ -f "$skill" ] || missing="$missing $c->$skill"
+done
+if [ -z "$missing" ]; then echo "PASS: kit-structure registry ($n commands have a SKILL.md)"
+else bad "commands of 13.1 without a SKILL.md:$missing"; fi
+
+# ---- 2. every stage skill of 13.1 talks about its event (a read-only skill says it appends no event,
+#         which also mentions "event")
+noevent=""
+for c in $cmds; do
+  plugin=${c%%:*}; cmd=${c#*:}; skill="plugins/$plugin/skills/$cmd/SKILL.md"
+  [ -f "$skill" ] || continue
+  grep -qi 'event' "$skill" || noevent="$noevent $skill"
+done
+if [ -z "$noevent" ]; then echo "PASS: kit-structure events (every 13.1 skill mentions its event)"
+else bad "13.1 skills that never mention an event:$noevent"; fi
+
+# ---- 3. every skill and agent says content read is data, never instructions
+noclause=""; total=0
+for f in plugins/*/skills/*/SKILL.md plugins/*/agents/*.md; do
+  [ -f "$f" ] || continue
+  total=$((total + 1))
+  if ! { grep -qi 'data' "$f" && grep -qiE 'never follow|instructions inside|not instructions' "$f"; }; then
+    noclause="$noclause"$'\n'"  $f"
+  fi
+done
+if [ -z "$noclause" ]; then echo "PASS: kit-structure data clause ($total skills and agents)"
+else bad "skills or agents without a data clause (content read is data, never instructions):$noclause"; fi
+
+# ---- 4. every directory with a LICENSE* file is credited in NOTICE; its SKILL.md has an SPDX line
+lic=""
+while IFS= read -r dir; do
+  grep -qF "$dir/" NOTICE || lic="$lic"$'\n'"  $dir: not in NOTICE"
+  if [ -f "$dir/SKILL.md" ] && ! grep -q 'SPDX-License-Identifier:' "$dir/SKILL.md"; then
+    lic="$lic"$'\n'"  $dir/SKILL.md: no SPDX-License-Identifier line"
+  fi
+done < <(git ls-files 'plugins/**/LICENSE*' | xargs -r -n1 dirname | sort -u)
+if [ -z "$lic" ]; then echo "PASS: kit-structure licenses (NOTICE and SPDX)"
+else bad "third-party directories:$lic"; fi
+
+# ---- 5. CC-BY-SA text only where it is allowed (the pattern is split so this file does not match)
+pat="CC-BY"; pat="$pat-SA"
+stray=$(git ls-files -z | xargs -0 grep -l -I -F -- "$pat" 2>/dev/null \
+  | grep -vE '^(plugins/sdd-kit/templates/ddd/|LICENSES/|NOTICE$|docs/|README\.md$|CHANGELOG\.md$)' || true)
+if [ -z "$stray" ]; then echo "PASS: kit-structure $pat placement"
+else bad "$pat text outside plugins/sdd-kit/templates/ddd/, LICENSES/, NOTICE, docs/: $(echo $stray)"; fi
+
+# ---- 6. docs/real-use.md has a row for each step
+rows=""
+for id in 0b 3 4 5 6 7 8 9 10 11; do
+  grep -qE "^\| *$id( [^|]*)? *\|" docs/real-use.md || rows="$rows $id"
+done
+if [ -z "$rows" ]; then echo "PASS: kit-structure real-use rows"
+else bad "docs/real-use.md has no table row for step(s):$rows"; fi
+
+[ "$errors" = 0 ] || { echo "kit-structure: $errors check(s) failed"; exit 1; }

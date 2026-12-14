@@ -19,7 +19,7 @@ Default: the current tracker cycle (`cycles` capability), else the last 7 days. 
 
 1. `list_cards(state=[released, canceled], since=<start>)`. PR-only mode: merged or closed PRs in the period whose comments carry a `sdd-kit:event` block.
 2. For each card: `list_comments(marker="sdd-kit:event")`. `calibration: local`: also read `~/.local/share/sdd-kit/calibration/<repo>.jsonl` lines in the period. `calibration: off`: metrics limited to tracks and lead time; say so.
-3. Write the input as JSON `[{card, comments:[{body, created_at}]}]` to a temp file outside the repo and run `python3 <plugin root>/scripts/calibration.py <file>` (add `--jsonl <file>` for the local file). Never compute metrics by hand.
+3. Write the input as JSON `[{card, comments:[{body, created_at}]}]` to a temp file outside the repo and run `python3 <plugin root>/scripts/calibration.py <file>`; under `calibration: local` add `--jsonl <local file>` (one call: the script merges its change, outcome and approved lines into the card events). Report its `unclassified` and `skipped_malformed` counts and any stderr line. Never compute metrics by hand.
 4. Deferred items still open (design 4.5): cards linked `relates` from incident cards, postmortem and prevention cards, `standard` post-merge review cards, not terminal. List them.
 
 ## 3. Report (one screen)

@@ -4,4 +4,4 @@ max_turns: 3
 allowed_tools: [Read, Skill]
 tags: [not]
 ---
-Define the word 'incident' in one sentence.
+In two lines, what does a good incident postmortem usually contain?

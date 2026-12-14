@@ -3,16 +3,19 @@
 # Copyright (c) 2026 sdd-kit contributors
 """sdd-kit domain lint: mechanical checks of <domain_path> (design 14.1).
 
-Usage: domain-lint.py [domain_path] [--level glossary|full] [--mermaid]
-  domain_path  default docs/domain
-  --level      full (default): context map + CONTEXT.md + glossaries; glossary: glossaries only
-  --mermaid    after the checks, print the context map as a Mermaid flowchart on stdout
+Usage: domain-lint.py [domain_path] [--level glossary|full] [--mermaid] [--require-terms]
+  domain_path      default docs/domain
+  --level          full (default): context map + CONTEXT.md + glossaries; glossary: glossaries only
+  --mermaid        after the checks, print the context map as a Mermaid flowchart on stdout
+                   (level full only; with --level glossary it is a bad argument)
+  --require-terms  a domain with no glossary term at all is a violation
 
 Exit 0 = no violation. Exit 1 = at least one violation, a parse error or a bad argument.
 One line per violation on stderr: "<file>[:<line>]: <rule>: <message>".
 
 Rules
-  map-parse        context-map.yaml exists (level full) and parses in the subset below
+  map-parse        context-map.yaml exists (level full), parses in the subset below, has
+                   version 1 and no top-level key other than version, contexts, relations
   context-name     every context has a unique slug name ([a-z0-9][a-z0-9-]*)
   context-class    every context has classification core | supporting | generic
   context-dir      every directory under contexts/ is a context of the map
@@ -24,6 +27,8 @@ Rules
   term-status      every glossary term has exactly one status: active | superseded -> <term>
   term-target      a superseded term points to a different term defined in some glossary
   term-duplicate   a term is defined once per glossary file
+  no-terms         (--require-terms only) at least one glossary term is defined
+  file-read        a file the lint reads is valid UTF-8
 
 context-map.yaml format (the kit's own, MIT):
   version: 1
@@ -73,6 +78,7 @@ PATTERNS = (
     "big-ball-of-mud",
 )
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+TOP_KEYS = ("version", "contexts", "relations")
 
 
 class YamlError(Exception):
@@ -278,6 +284,16 @@ def parse_yaml_subset(text):
 # ---------------------------------------------------------------- checks
 
 
+def read_text(path, rep):
+    """Return the file text, or None after a file-read violation when it is not UTF-8."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except UnicodeDecodeError as e:
+        rep.add(path, 0, "file-read", "not valid UTF-8 (%s)" % e.reason)
+        return None
+
+
 class Report:
     def __init__(self, root):
         self.root = root
@@ -289,10 +305,9 @@ class Report:
         self.items.append("%s: %s: %s" % (loc, rule, msg))
 
 
-def frontmatter_domain(path):
+def frontmatter_domain(text):
     """Return (strategic_classification.domain, line) from a CONTEXT.md frontmatter, or (None, 0)."""
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         return None, 0
     in_sc, sc_indent = False, 0
@@ -323,8 +338,9 @@ def check_map(root, rep):
     if not os.path.isfile(path):
         rep.add(path, 0, "map-parse", "context-map.yaml missing")
         return None
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
+    text = read_text(path, rep)
+    if text is None:
+        return None
     try:
         data = parse_yaml_subset(text)
     except YamlError as e:
@@ -335,6 +351,12 @@ def check_map(root, rep):
     if not isinstance(data, dict):
         rep.add(path, 0, "map-parse", "top level must be a mapping")
         return None
+    for k in data:
+        if k not in TOP_KEYS:
+            rep.add(path, 0, "map-parse", "unknown top-level key %r (allowed: %s)" % (k, ", ".join(TOP_KEYS)))
+    version = data.get("version")
+    if type(version) is not int or version != 1:
+        rep.add(path, 0, "map-parse", "version must be 1, found %r" % (version,))
     contexts = data.get("contexts") or []
     relations = data.get("relations") or []
     if not isinstance(contexts, list) or not isinstance(relations, list):
@@ -356,21 +378,27 @@ def check_map(root, rep):
             continue
         names[name] = c
         cls = c.get("classification")
-        if cls not in CLASSES:
+        if not isinstance(cls, str) or cls not in CLASSES:
             rep.add(path, 0, "context-class",
                     "context %r: classification %r is not one of %s" % (name, cls, "|".join(CLASSES)))
-        if c.get("external") is True:
+        ext = c.get("external")
+        if ext is not None and not isinstance(ext, bool):
+            rep.add(path, 0, "map-parse", "context %r: external %r is not true or false" % (name, ext))
+        if ext is True:
             continue
         doc = os.path.join(root, "contexts", name, "CONTEXT.md")
         if not os.path.isfile(doc):
             rep.add(doc, 0, "context-doc", "context %r has no CONTEXT.md" % name)
             continue
+        text = read_text(doc, rep)
+        if text is None:
+            continue
         try:
-            fm, line = frontmatter_domain(doc)
+            fm, line = frontmatter_domain(text)
         except YamlError as e:
             rep.add(doc, e.line, "context-drift", e.msg)
             continue
-        if fm is not None and fm != cls:
+        if fm is not None and (not isinstance(fm, str) or fm != cls):
             rep.add(doc, line, "context-drift",
                     "strategic_classification.domain %r differs from the map (%r)" % (fm, cls))
 
@@ -387,22 +415,27 @@ def check_map(root, rep):
             rep.add(path, 0, "relation-ends", "%s is not a mapping" % where)
             continue
         up, down = r.get("upstream"), r.get("downstream")
-        label = "%s (%s -> %s)" % (where, up, down)
+        label = "%s (%r -> %r)" % (where, up, down)
         for side, v in (("upstream", up), ("downstream", down)):
-            if v not in names:
+            if not isinstance(v, str):
+                rep.add(path, 0, "relation-ends", "%s: %s %r is not a single context name" % (label, side, v))
+            elif v not in names:
                 rep.add(path, 0, "relation-ends", "%s: %s %r is not a context of the map" % (label, side, v))
         pat = r.get("pattern")
         pats = pat if isinstance(pat, list) else ([pat] if pat else [])
         if not pats:
             rep.add(path, 0, "relation-pattern", "%s: no pattern" % label)
         for p in pats:
-            if p not in PATTERNS:
+            if not isinstance(p, str) or p not in PATTERNS:
                 rep.add(path, 0, "relation-pattern",
                         "%s: pattern %r is not one of %s" % (label, p, "|".join(PATTERNS)))
         owner = r.get("owner")
         if not isinstance(owner, str) or not owner.strip():
             rep.add(path, 0, "relation-owner", "%s: no owner of the contract" % label)
-    return {"contexts": names, "relations": [r for r in relations if isinstance(r, dict)]}
+    good = [r for r in relations if isinstance(r, dict)
+            and isinstance(r.get("upstream"), str) and r.get("upstream") in names
+            and isinstance(r.get("downstream"), str) and r.get("downstream") in names]
+    return {"contexts": names, "relations": good, "relation_count": len(relations)}
 
 
 TERM_RE = re.compile(r"^\*\*([^*]+)\*\*:(.*)$")
@@ -422,8 +455,10 @@ def check_glossaries(root, rep):
     targets = []
     count = 0
     for g in files:
-        with open(g, encoding="utf-8") as f:
-            lines = f.read().splitlines()
+        text = read_text(g, rep)
+        if text is None:
+            continue
+        lines = text.splitlines()
         seen = {}
         cur = None  # [term, line, statuses]
         terms = []
@@ -501,7 +536,10 @@ def main(argv=None):
     ap.add_argument("domain_path", nargs="?", default="docs/domain")
     ap.add_argument("--level", choices=("glossary", "full"), default="full")
     ap.add_argument("--mermaid", action="store_true")
+    ap.add_argument("--require-terms", action="store_true")
     a = ap.parse_args(argv)
+    if a.mermaid and a.level != "full":
+        ap.error("--mermaid needs --level full (the glossary level reads no context map)")
     root = os.path.abspath(a.domain_path)
     if not os.path.isdir(root):
         sys.stderr.write("domain-lint: %s: directory not found\n" % a.domain_path)
@@ -509,6 +547,8 @@ def main(argv=None):
     rep = Report(root)
     model = check_map(root, rep) if a.level == "full" else None
     terms = check_glossaries(root, rep)
+    if a.require_terms and terms == 0:
+        rep.add(root, 0, "no-terms", "no glossary term defined (contexts/<name>/glossary.md)")
     for line in rep.items:
         sys.stderr.write(line + "\n")
     if a.mermaid and model is not None:
@@ -518,7 +558,7 @@ def main(argv=None):
         return 1
     summary = "domain-lint: ok (level %s, %d term(s)" % (a.level, terms)
     if model is not None:
-        summary += ", %d context(s), %d relation(s)" % (len(model["contexts"]), len(model["relations"]))
+        summary += ", %d context(s), %d relation(s)" % (len(model["contexts"]), model["relation_count"])
     sys.stderr.write(summary + ")\n")
     return 0
 
