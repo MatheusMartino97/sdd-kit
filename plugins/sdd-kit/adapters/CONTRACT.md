@@ -36,7 +36,7 @@ Every operation fails with one of: `not_found`, `auth_failed`, `state_unmapped`,
 | code | `open_pr` / `update_pr` | branch, title, body / pr, fields | PR |
 | code | `pr_status` | pr | {ci, mergeable, conflicts, reviews, head_sha} |
 | code | `pr_comment` / `list_pr_comments` | pr, body / pr | id / Comment[] |
-| code | `merge_pr` | pr, method (default `squash`) | merge_sha; errors `not_mergeable`, `ci_red` |
+| code | `merge_pr` | pr, method (default `squash`) | merge_sha (the remote head branch is deleted; local refs and worktrees are never touched); errors `not_mergeable`, `ci_red` |
 | deploy | `deploy` | env (`test`, `prod`), ref | deploy_id |
 | deploy | `health` | env | {ok, detail} |
 | deploy | `deployed_version` | env | sha |

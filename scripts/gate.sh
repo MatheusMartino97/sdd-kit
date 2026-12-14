@@ -9,6 +9,7 @@ cj --schemafile schema/user-config.schema.json schema/examples/user-config.yml
 for f in schema/examples/invalid/*.yml; do
   if cj --schemafile schema/sdd-kit.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
 done
+bash tests/card-cleanup.sh
 claude plugin validate . >/dev/null
 for p in plugins/*/; do claude plugin validate "$p" >/dev/null; done
 gitleaks git --no-banner --redact --config .gitleaks.toml . 2>&1 | tail -1
