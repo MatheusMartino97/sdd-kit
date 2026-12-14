@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- The project config no longer has to live in the repo. Lookup: `$SDD_KIT_PROJECT_CONFIG`, then `.sdd-kit.yml` at the repo root (optional), then `~/.config/sdd-kit/projects/<owner>/<repo>.yml` from the `origin` remote. With none, the kit derives one (PR-only mode, GitHub from the remote, gate from `AGENTS.md`/`CLAUDE.md`) and offers to save it there, outside the repo. `scripts/project-config.sh` + `tests/project-config.sh`.
+
 ## 0.3.1
 
 - The main marketplace keeps only local `./` sources again (claude.ai kept showing 0.2.0 and did not list `sdd-kit-design` with the `git-subdir` entries). The pinned third-party UI plugins move to `third-party/.claude-plugin/marketplace.json` (`sdd-kit-third-party`), for local Claude Code.

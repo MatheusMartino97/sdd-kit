@@ -62,6 +62,7 @@ jobs:
       - run: bash tests/card-cleanup.sh
       - run: bash tests/calibration.sh
       - run: bash tests/domain-lint.sh
+      - run: bash tests/project-config.sh
       - run: bash tests/kit-structure.sh
       - name: Domain lint of the kit's own glossary
         run: python3 scripts/sdd-kit-domain-lint.py docs/domain --level glossary --require-terms

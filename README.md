@@ -2,7 +2,7 @@
 
 A Claude Code plugin marketplace for spec-driven development. It covers the whole lifecycle, from a raw request to a released card, and scales the ceremony to each card's size and risk: a typo fix takes the `trivial` track, a contract change takes `architecture`.
 
-Status: 0.3.1, every step of `docs/design.md` section 16 built; what each step still needs from real use is in `docs/real-use.md`. No contract guarantee before 1.0.
+Status: 0.3.2, every step of `docs/design.md` section 16 built; what each step still needs from real use is in `docs/real-use.md`. No contract guarantee before 1.0.
 
 ## Install
 
@@ -34,7 +34,7 @@ Cloud sessions (claude.ai/code): add the marketplace `MatheusMartino97/sdd-kit` 
 | `/sdd-kit:intake`, `discover`, `shape`, `decide`, `breakdown`, `outcome` | upstream, from a raw request to ready cards (doc tool: Notion) |
 | `/sdd-kit:investigate`, `/sdd-kit:incident`, `/sdd-kit:handoff`, `/sdd-kit:domain` | special tracks, branch ownership, DDD artifacts |
 
-Each project describes itself in `.sdd-kit.yml` (schema in `schema/`). `tracker: none` runs without any tracker: the pull request is the card.
+Nothing has to be added to a repo. With no config, the kit runs in PR-only mode (`tracker: none`: the pull request is the card), takes the gate from the repo's `AGENTS.md` or `CLAUDE.md`, and offers to save that config to `~/.config/sdd-kit/projects/<owner>/<repo>.yml`, outside the repo. A team that wants the config versioned can put a `.sdd-kit.yml` at the repo root instead (schema in `schema/`); `$SDD_KIT_PROJECT_CONFIG` points to any other file.
 
 ## Plugins
 

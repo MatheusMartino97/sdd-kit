@@ -12,6 +12,7 @@ done
 bash tests/card-cleanup.sh
 bash tests/calibration.sh
 bash tests/domain-lint.sh
+bash tests/project-config.sh
 bash tests/kit-structure.sh
 python3 scripts/sdd-kit-domain-lint.py docs/domain --level glossary --require-terms
 cmp -s scripts/sdd-kit-domain-lint.py plugins/sdd-kit/scripts/domain-lint.py || { echo "gate: scripts/sdd-kit-domain-lint.py differs from the plugin copy" >&2; exit 1; }
