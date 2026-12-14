@@ -1,0 +1,15 @@
+# sdd-kit's own config: PR-only mode, no tracker (personal project).
+version: 1
+tracker: none
+code_host: github
+language: pt-BR
+gate: ["./scripts/gate.sh"]
+risk_areas:
+  - path: "schema/**"
+  - path: ".githooks/**"
+  - path: ".github/workflows/**"
+  - path: ".gitleaks.toml"
+  - topic: third-party license
+deploy:
+  test: {kind: command, command: "true", health_url: "https://api.github.com/repos/MatheusMartino97/sdd-kit", version_url: "https://api.github.com/repos/MatheusMartino97/sdd-kit/commits/main"}
+  prod: {kind: command, command: "true", health_url: "https://api.github.com/repos/MatheusMartino97/sdd-kit", version_url: "https://api.github.com/repos/MatheusMartino97/sdd-kit/commits/main"}

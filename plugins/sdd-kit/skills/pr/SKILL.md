@@ -12,7 +12,7 @@ metadata:
 `<plugin root>` = two directories above this skill's base directory. Operations per `<plugin root>/adapters/CONTRACT.md`.
 
 1. Guard: the gate is green on the current HEAD (run it now if build did not run it on this HEAD). Red -> back to build.
-2. `trivial` with no card: `create_card(title, body = what changed and why, state captured)` now, then post the held `flow` event and the `build` event on it. The card exists before the PR.
+2. `trivial` with no card: `create_card(title, body = what changed and why, state captured)` now, then post the held `flow` event and the `build` event on it. The card exists before the PR. With `tracker: none` the card IS the PR: `create_card` and step 4's `open_pr` are one call; post the held events right after it.
 3. Body, in the repo's PR template and language when there is one; otherwise these sections in the output language:
 
 ```
@@ -31,6 +31,6 @@ Head `<full head sha>`: <each gate command> -> <result line>. <fix: test FAIL be
 ```
 
 4. `open_pr` (first time) or `update_pr` (every later push: refresh "Como foi verificado" with the new head SHA). Title: the repo's convention, else `<type>: <card title>`.
-5. Link the PR to the card (`update_card` with the PR url in the body's link list, or the tracker's link field).
+5. Link the PR to the card (skip with `tracker: none`) (`update_card` with the PR url in the body's link list, or the tracker's link field).
 6. `set_state(in_review)` and append the event (`cmd: pr · state: in_review`).
 7. Never mention or request review from a person on the PR unless the user asked in this session.

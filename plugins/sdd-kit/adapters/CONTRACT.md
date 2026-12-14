@@ -1,6 +1,6 @@
 # Adapter contract
 
-Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from `.sdd-kit.yml`: `tracker` -> `adapters/<tracker>/ADAPTER.md`, `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`.
+Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from `.sdd-kit.yml`: `tracker` -> `adapters/<tracker>/ADAPTER.md` (`none` = PR-only mode: the PR is the card), `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`.
 
 ## Types
 
@@ -44,6 +44,8 @@ Every operation fails with one of: `not_found`, `auth_failed`, `state_unmapped`,
 `ci` is one of `green`, `red`, `pending`, `none` (no checks configured).
 
 ## Kit state and tool state (design 5.3)
+
+`tracker: none`: no `states` map; the projection is defined in `adapters/none/ADAPTER.md`.
 
 - Kit state of a card = `state` of the newest `sdd-kit:event` block in its comments. Tool state is a projection.
 - Writing: `set_state(id, s)` maps `s` through `states` in `.sdd-kit.yml`. Missing optional key -> collapse: `captured`->`ready`, `in_cycle`->`ready`, `in_qa`->`in_review`, `delivered`->`in_review`, `accepted`->`in_review`, `blocked`-> keep current tool state and add label `blocked` (no labels capability: say it in the event comment).

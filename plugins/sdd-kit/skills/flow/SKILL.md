@@ -19,6 +19,7 @@ Orchestrate. The user's session owns every branch (until kit step 7). Read first
 
 ## 2. Resolve the card
 
+- `tracker: none` (PR-only mode): a card id is `pr-<n>` or a PR url; never create a ticket anywhere. A `fix` card is born as a draft PR (adapters/none).
 - Argument is a card id: `read_card`; then `list_comments(marker="sdd-kit:event")` and derive `kit_state` (CONTRACT). Terminal (`released`, `canceled`): say so and stop. Tool state contradicts the newest event: show both, ask which holds.
 - Card already has events: resume at the next stage of its confirmed track given `kit_state`; say which stage and why.
 - Argument is a description with no card: allowed only if the confirmed track is `trivial` (the card is created after the code, before the PR, by `sdd-kit:pr`). For any other track, `create_card` first (title from the description, body = description, state `captured`) once the user confirms the track.
