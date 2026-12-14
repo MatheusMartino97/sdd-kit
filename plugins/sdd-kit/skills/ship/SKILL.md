@@ -17,7 +17,7 @@ metadata:
 2. Approval: show `PR <url> · head <short sha> · CI <ci> · gate verde · trilha <track>` and ask `Aprovo o merge?`. Only a yes from the user in this session, for this head, counts. Record it: `pr_comment` with `<!-- sdd-kit:approved <full head sha> -->` and the line `sdd-kit:approved <full head sha>`. A standing authorization counts only if the user gave it in words, for this repository, for merges (never for production); quote it verbatim in the comment, which still names the exact head SHA whose gate and CI you just checked.
 3. `merge_pr(pr, squash)` with the approved SHA. `ci_red`/`not_mergeable` -> stop and show.
 4. `deploy(test, merge_sha)`, then `health(test)` and `deployed_version(test)`; the version must match the merge SHA (prefix >= 7).
-5. Clean up from the main checkout: `bash <plugin root>/scripts/cleanup-card-branch.sh <branch>`.
+5. Clean up from the main checkout, on the default branch: `bash <plugin root>/scripts/cleanup-card-branch.sh <branch>`. Exit 3: show the listed files and ask; only on a yes rerun with `--force` (the files are discarded).
 6. `set_state(delivered)` (collapses per CONTRACT) and append the event (`cmd: ship · state: delivered`, `approved: <sha>`).
 7. Next: `fix` -> `sdd-kit:accept`; `trivial` -> 9b.
 

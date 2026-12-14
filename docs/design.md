@@ -399,7 +399,7 @@ Tipos: `CardRef{id, url, title, kit_state}`; `Card = CardRef + {body, tool_state
 | code | `open_pr` / `update_pr` | branch, título, corpo / pr, campos | PR{number, url, head_sha} |
 | code | `pr_status` | pr | {ci, mergeable, conflicts, reviews, head_sha} |
 | code | `pr_comment` / `list_pr_comments` | pr, corpo / pr | id / Comment[] |
-| code | `merge_pr` | pr, método (padrão `squash`) | merge_sha; erros `not_mergeable`, `ci_red` |
+| code | `merge_pr` | pr, método (padrão `squash`) | merge_sha; apaga o branch remoto (nunca de fork), nunca o local nem a worktree; erros `not_mergeable`, `ci_red` |
 | deploy | `deploy` | env (`test`, `prod`), ref | deploy_id |
 | deploy | `health` | env | {ok, detalhe} |
 | deploy | `deployed_version` | env | sha |
