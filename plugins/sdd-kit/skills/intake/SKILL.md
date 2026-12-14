@@ -47,7 +47,7 @@ Resuming a doc in `intake`: `read_doc`, add the answer to `## O que se sabe`, ru
 
 Any doc operation failing with `auth_failed`, `not_found` on the database, or repeated `rate_limited`, for a doc type: tell the user (auth: the connect instruction from the Notion adapter), then offer to keep the request as a card: `create_card` with the U1 body, state `captured`, label `upstream-pending` (no `labels`: line `<!-- sdd-kit:upstream-pending -->` in the body), event as for a bug. PR-only mode: this is a draft PR; say so. Bug and improvement never depend on the doc tool.
 
-Next intake run with the doc tool back: find `upstream-pending` cards (`list_cards(label)` or search), offer to move each: `create_doc` from the card body, `link_doc(doc, card)`, then, on the user's yes, `set_state(canceled)` with event `reason: moved_upstream` (the doc now carries the request; design 5.1 v2.2 lists intake for this case only).
+Next intake run with the doc tool back: find `upstream-pending` cards (`list_cards(label)` or search), offer to move each: `create_doc` from the card body, `link_doc(doc, card)`, then, on the user's yes, `set_state(canceled)` (then the CONTRACT parent check) with event `reason: moved_upstream` (the doc now carries the request; design 5.1 v2.2 lists intake for this case only).
 
 ## 5. Report
 

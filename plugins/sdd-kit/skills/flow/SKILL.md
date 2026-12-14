@@ -45,7 +45,7 @@ Invoke each stage skill in order; stop at every user decision a stage defines.
 | `trivial` | `sdd-kit:build` -> `sdd-kit:pr` -> `sdd-kit:ship` -> `sdd-kit:ship --prod` |
 | `fix` | `sdd-kit:groom` -> `sdd-kit:build` -> `sdd-kit:pr` -> `sdd-kit:review` -> `sdd-kit:ship` -> `sdd-kit:accept` -> `sdd-kit:ship --prod` |
 | `standard` | `sdd-kit:groom` (full) -> `sdd-kit:design` (short plan, approved before code) -> `sdd-kit:build` -> `sdd-kit:pr` -> `sdd-kit:review` (full) -> `sdd-kit:qa` (if `has_ui` and the diff touches `ui_paths`) -> `sdd-kit:ship` -> `sdd-kit:accept` -> `sdd-kit:ship --prod` |
-| `architecture` | `sdd-kit:groom` (full) -> `sdd-kit:design` (RFC mode, approved) -> `sdd-kit:breakdown` (child cards, each through its own flow); the parent stays `in_progress` and `ship --prod` of the last child closes it |
+| `architecture` | `sdd-kit:groom` (full) -> `sdd-kit:design` (RFC mode, approved) -> `sdd-kit:breakdown` (child cards, each through its own flow); the parent stays `in_progress` and the CONTRACT parent check closes it when its last child goes terminal (released or canceled) |
 | `investigation` | `sdd-kit:investigate` |
 | `incident` | `sdd-kit:incident` |
 

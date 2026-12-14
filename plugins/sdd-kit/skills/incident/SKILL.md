@@ -14,7 +14,7 @@ metadata:
 ## 1. Classification side effects (before any code; design 4.5)
 
 1. Card of the incident: `read_card`, or `create_card` (`captured`) from the description.
-2. Create, linked `relates` to it, state `captured`: postmortem card (`Postmortem: <title>`), prevention card (`Prevenção: <title>`). If the fix will touch a risk area: also a `standard` post-merge review card (`Review pós-incidente: <title>`), mandatory (design 4.3 rule 2); its body carries the line `sdd-kit:reviews <incident PR url>` once the PR exists. PR-only mode: these cards are draft PRs (none/ADAPTER.md, Birth of the card).
+2. Create, linked `relates` to it, state `captured`: postmortem card (`Postmortem: <title>`), prevention card (`Prevenção: <title>`). If the fix will touch a risk area: also a `standard` post-merge review card (`Review pós-incidente: <title>`), mandatory (design 4.3 rule 2); its body carries the line `sdd-kit:reviews <incident PR url>` once the PR exists, and it is born classified: event `cmd: incident · state: captured · track: standard · proposed: standard · confirmed: standard` (design 4.3 rule 2 fixes the track). PR-only mode: these cards are draft PRs (none/ADAPTER.md, Birth of the card).
 3. Event on the incident card: `cmd: incident · state: in_progress · track: incident` with `owner`.
 
 ## 2. Restore

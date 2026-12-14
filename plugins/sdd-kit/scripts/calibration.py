@@ -180,7 +180,12 @@ def summarize(events, stats):
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
-            lead.setdefault(track, []).append((ts(end["ts"]) - ts(start["ts"])).total_seconds() / 3600)
+            try:
+                hours = (ts(end["ts"]) - ts(start["ts"])).total_seconds() / 3600
+            except (TypeError, ValueError):
+                warn(f"card {card}: unparsable created_at, lead time skipped")
+            else:
+                lead.setdefault(track, []).append(hours)
     pct = lambda n: round(100 * n / cards, 1) if cards else None
     return {
         "cards": cards,

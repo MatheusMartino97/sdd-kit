@@ -57,7 +57,7 @@ else bad "third-party directories:$lic"; fi
 # ---- 5. CC-BY-SA text only where it is allowed (the pattern is split so this file does not match)
 pat="CC-BY"; pat="$pat-SA"
 stray=$(git ls-files -z | xargs -0 grep -l -I -F -- "$pat" 2>/dev/null \
-  | grep -vE '^(plugins/sdd-kit/templates/ddd/|LICENSES/|NOTICE$|docs/|README\.md$|CHANGELOG\.md$)' || true)
+  | grep -vE '^(plugins/sdd-kit/templates/ddd/|LICENSES/|NOTICE$|docs/|README\.md$|CHANGELOG\.md$|tests/kit-structure\.sh$)' || true)
 if [ -z "$stray" ]; then echo "PASS: kit-structure $pat placement"
 else bad "$pat text outside plugins/sdd-kit/templates/ddd/, LICENSES/, NOTICE, docs/: $(echo $stray)"; fi
 

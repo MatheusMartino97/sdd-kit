@@ -200,6 +200,7 @@ Estados: `captured`, `ready`, `in_cycle`, `in_progress`, `in_review`, `in_qa`, `
 | `delivered` | `accepted` | accept | usuário ou dono do produto | todo critério com evidência | `store_evidence`, `comment` |
 | `delivered` | `in_progress` | accept | usuário rejeita | nova branch | `set_state` |
 | `accepted`; `delivered` (`trivial`); `in_review` (`incident`, com merge) | `released` | ship --prod | usuário, sempre | saúde ok; versão em produção = SHA | `deploy(prod)`, `health`, `deployed_version` |
+| `captured` (card de review pós-incidente, nasce classificado `standard`) | `released` | review (modo pós-incidente) | usuário | review feito; cada achado mantido vira card `fix` | `set_state`, `comment` (v2.2) |
 | não terminal | `blocked` | qualquer | agente, com motivo | estado anterior gravado no evento | `set_state`, `comment` |
 | `blocked` | estado anterior | flow | usuário ou agente | dependência resolvida | `set_state` |
 | não terminal | `canceled` | flow, groom, investigate, plan-cycle; intake só para card `upstream-pending` levado a doc (`moved_upstream`); fechamento de pai `architecture` (`children_canceled`) | usuário | motivo do enum | `set_state`, `comment` |

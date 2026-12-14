@@ -31,4 +31,4 @@ Write the result where it lasts: a `comment` on the card (question, answer, evid
 
 Propose exactly one: reclassify the same card to a track (`trivial`, `fix`, `standard`, `architecture`; respect the risk minimum: investigation never lowers it), or `canceled` (reason enum `scope_change` or `user_choice`). Ask `<track ou cancelar>?`.
 - Reclassify: event with `change: {from: investigation, to: <track>, reason: unknown}` and the card's new entry state (`ready` after a groom if the track needs it); next command printed.
-- Cancel: `set_state(canceled)`; event. Delete any spike branch (local and remote, after yes).
+- Cancel: `set_state(canceled)` (then the CONTRACT parent check); event. Delete any spike branch (local and remote, after yes).

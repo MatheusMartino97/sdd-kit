@@ -46,7 +46,7 @@ Per card entering:
 3. `set_state(in_cycle)` for cards coming from `ready`; carry-over keeps its state.
 4. Event, one per card changed: `cmd: plan-cycle · state: <kit_state after>` with `track`, `proposed`, `confirmed` copied from the card's newest event.
 
-Per card taken out of the cycle: `set_cycle(id, null)` (or remove the label or line), `set_state(ready)`, event. Canceled by the user (confirm per card): `set_state(canceled)`, event. Never free text or a person's name in the event.
+Per card taken out of the cycle: `set_cycle(id, null)` (or remove the label or line), `set_state(ready)`, event. Canceled by the user (confirm per card): `set_state(canceled)` (then the CONTRACT parent check), event. Never free text or a person's name in the event.
 
 ## 5. Report
 
