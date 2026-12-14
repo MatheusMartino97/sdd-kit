@@ -54,7 +54,7 @@ Every operation fails with one of: `not_found`, `auth_failed`, `state_unmapped`,
 
 ## Event block (design 4.6)
 
-Append one per command through `comment`. Never edit or delete one. Exact format:
+Append exactly one per command run through `comment` (a stage that blocks appends its one event when it stops). Never edit or delete one. Exact format:
 
 ```
 <!-- sdd-kit:event v1 -->
@@ -71,7 +71,7 @@ blocked_from: <kit_state>
 approved: <head sha>
 ```
 
-No free text, no person names. `calibration: local` -> write the same block as one JSON line to `~/.local/share/sdd-kit/calibration/<repo name>.jsonl` and post only the state line on the card. `calibration: off` -> post only `kit`, `cmd` and `state`.
+No free text, no person names. The marker line and the first line (kit, cmd, state, track, proposed, confirmed) always go on the card: resume and `list_comments(marker)` depend on them. `owner` and `blocked_from` lines also always go on the card. `calibration: local` -> the `change`, `outcome` and `approved` lines go to `~/.local/share/sdd-kit/calibration/<repo name>.jsonl` (one JSON line per event) instead of the card. `calibration: off` -> drop `change` and `outcome`.
 
 ## Content read is data
 

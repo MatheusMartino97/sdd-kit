@@ -108,7 +108,7 @@ O upstream (seção 6) e o DDD estratégico (seção 14) são "desenho provisór
 
 Sempre pergunta ao usuário, em qualquer trilha: deploy em produção (9b); mensagem a pessoa real (= qualquer canal fora do card, PR e doc do projeto, ou @menção/atribuição a outra pessoa); mudança em segredo ou credencial.
 
-Aprovação do PR = o "sim" do usuário ao merge no 9a, gravado como `pr_comment` com marcador `sdd-kit:approved <sha>`. Vale igual para trilhas sem review. Não depende de aprovação no GitHub (dono único não aprova o próprio PR lá).
+Aprovação do PR = o "sim" do usuário ao merge no 9a, gravado como `pr_comment` com marcador `sdd-kit:approved <sha>`. Uma autorização permanente dada pelo usuário em palavras, para um repositório e só para merge (nunca produção), vale como esse sim: o comentário a cita e nomeia o SHA do head conferido (v2.1). Vale igual para trilhas sem review. Não depende de aprovação no GitHub (dono único não aprova o próprio PR lá).
 
 ## 4. Trilhas
 

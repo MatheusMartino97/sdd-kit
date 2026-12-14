@@ -43,7 +43,7 @@ Between stages: re-read `pr_status` and the newest event. CI red, or a blocking 
 
 ## 5. Events
 
-Every stage appends exactly one event block (CONTRACT) when it ends or blocks. `flow` appends one at classification: `cmd: flow · state: <current kit_state> · track · proposed · confirmed`. For a `trivial` without a card, hold that block and post it right after `sdd-kit:pr` creates the card.
+Every stage appends exactly one event block (CONTRACT); `build` posts its one at start (it carries `owner`), the others when they end or block. `flow` appends one at classification: `cmd: flow · state: <current kit_state> · track · proposed · confirmed`. For a `trivial` without a card, hold that block and post it right after `sdd-kit:pr` creates the card.
 
 ## 6. Stop conditions
 

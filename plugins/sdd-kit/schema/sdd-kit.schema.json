@@ -329,6 +329,16 @@
               "required": [
                 "states"
               ]
+            },
+            {
+              "required": [
+                "evidence"
+              ],
+              "properties": {
+                "evidence": {
+                  "const": "card_attachment"
+                }
+              }
             }
           ]
         }

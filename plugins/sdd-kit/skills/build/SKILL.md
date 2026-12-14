@@ -14,8 +14,8 @@ metadata:
 ## 0. Start
 
 1. Input: the card (or, for `trivial` without a card, the confirmed description). Entry: `trivial` from `captured|ready|in_cycle`; `fix` from `ready|in_cycle`.
-2. Branch: `sdd-kit/<card id lowercased or "nocard">-<slug of title, <= 40 chars>` from the default branch (`git symbolic-ref refs/remotes/origin/HEAD`; if unset, `git remote set-head origin -a`). Prefer a new worktree (`git worktree add ../<repo>-<card> -b <branch>`) when the user's checkout has uncommitted changes; never stash or reset the user's work.
-3. `set_state(in_progress)` (skip when no card yet). Append the event with an `owner: {branch, session: user, since}` line.
+2. Branch: if the card already has a branch (PR-only mode `fix`: the head branch of the card's draft PR), check it out and skip the rest of this item. Else `sdd-kit/<card id lowercased or "nocard">-<slug of title, <= 40 chars>` from the default branch (`git symbolic-ref refs/remotes/origin/HEAD`; if unset, `git remote set-head origin -a`). Prefer a new worktree (`git worktree add ../<repo>-<card> -b <branch>`) when the user's checkout has uncommitted changes; never stash or reset the user's work.
+3. `set_state(in_progress)` and append this stage's one event now (`cmd: build · state: in_progress` plus an `owner: {branch, session: user, since}` line). No card yet (`trivial`): hold the event; `sdd-kit:pr` posts it.
 
 ## 1. Implement
 
@@ -43,4 +43,4 @@ Measure size (tracks.md). Above `size_alarm_factor` × estimate and > 50 lines, 
 
 ## 5. End
 
-Append the event (`cmd: build · state: in_progress`) and hand to `sdd-kit:pr`. Report: branch, commits, gate commands with their result lines, fail/pass lines of the new test (fix), and what ponytail skipped.
+No second event. Hand to `sdd-kit:pr`. Report: branch, commits, gate commands with their result lines, fail/pass lines of the new test (fix), and what ponytail skipped.

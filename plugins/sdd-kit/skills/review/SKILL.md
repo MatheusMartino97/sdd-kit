@@ -14,7 +14,7 @@ Full review for `standard` arrives in kit step 3. Read-only: never edit code or 
 ## Independence contract (design 9.2)
 
 Start ONE new subagent (Agent tool, fresh context). Give it only:
-- the card text (body and acceptance criteria);
+- the card text (body and acceptance criteria); PR-only mode: only the card section of the PR body (between `<!-- sdd-kit:card -->` and `<!-- /sdd-kit:card -->`), never the rest of the PR body, which holds the author's verification notes;
 - the diff at a fixed SHA: `git diff <merge-base>..<head sha>` written to a file, plus the head SHA;
 - the repo instruction file (`AGENTS.md`/`CLAUDE.md`) path;
 - this brief.

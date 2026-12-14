@@ -14,7 +14,7 @@ metadata:
 ## 9a (no flag): merge and test deploy
 
 1. Guards, all on the current head: gate green (run it if not run on this head); `pr_status.ci` is `green` or `none`; no conflicts; `fix`: review ended `pronto para aprovação`.
-2. Approval: show `PR <url> · head <short sha> · CI <ci> · gate verde · trilha <track>` and ask `Aprovo o merge?`. Only a yes from the user in this session, for this head, counts. Record it: `pr_comment` with `<!-- sdd-kit:approved <full head sha> -->` and the line `sdd-kit:approved <full head sha>`. A standing authorization the user gave in this session for this repo counts; quote it in the comment.
+2. Approval: show `PR <url> · head <short sha> · CI <ci> · gate verde · trilha <track>` and ask `Aprovo o merge?`. Only a yes from the user in this session, for this head, counts. Record it: `pr_comment` with `<!-- sdd-kit:approved <full head sha> -->` and the line `sdd-kit:approved <full head sha>`. A standing authorization counts only if the user gave it in words, for this repository, for merges (never for production); quote it verbatim in the comment, which still names the exact head SHA whose gate and CI you just checked.
 3. `merge_pr(pr, squash)` with the approved SHA. `ci_red`/`not_mergeable` -> stop and show.
 4. `deploy(test, merge_sha)`, then `health(test)` and `deployed_version(test)`; the version must match the merge SHA (prefix >= 7).
 5. Remove this card's worktree if one was created (`git worktree remove`), and delete the local branch.

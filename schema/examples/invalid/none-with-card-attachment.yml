@@ -1,0 +1,6 @@
+# Invalid on purpose: PR-only mode cannot attach evidence to a card.
+version: 1
+tracker: none
+code_host: github
+gate: "make test"
+evidence: card_attachment
