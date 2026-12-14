@@ -18,5 +18,14 @@ Check only what the stage's skill declares in `metadata.sdd-kit.requires`:
 | `code_host_auth` | `gh auth status` | `gh auth login` |
 | `uv` | `uv --version` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | `network:test_env` | `health(test)` | - |
+| `doc_adapter` | `list_docs` with limit 1 against `upstream.location` (or user `ideas.location`) | connect Notion in the app's connector settings |
+| `calendar_adapter` | `list_events` for today | connect Google Calendar in the app's connector settings |
+| `page_adapter` | the `claude-artifacts` tools are present | open the session in the Claude desktop app or claude.ai |
+| `docker` | `docker info` | start Docker |
+| `browser` | the browser tool or `agent-browser` answers | install the optional plugin or use the app's browser |
+| `plugin:<name>` | listed by `claude plugin list --json` at the pinned version | the `claude plugin install` line from README |
+| `sessions` | the desktop app's session tools are present; else use a subagent (design 9.2) | - |
+
+`code_host_auth` in a cloud session: GitHub adapter REST-only mode (`gh api repos/<repo>`), since `gh auth status` fails there.
 
 Missing required: say what is missing, the fix in a one-line `bash` block, and stop. Missing optional: warn and go on.

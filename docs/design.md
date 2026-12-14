@@ -1,6 +1,6 @@
 # sdd-kit: documento de desenho
 
-Estado: v2.1, 2026-12-14 (v2.1: modo só-PR, `tracker: none`, decidido pelo dono no passo 2).
+Estado: v2.2, 2026-12-14 (v2.2: passos 3–11 construídos num PR só; resultados do 0b; desvios registrados em "Mudanças da v2.2" no fim da seção 16. v2.1: modo só-PR, `tracker: none`, decidido pelo dono no passo 2).
 
 Antes: v2, 2026-12-14. Resolve a revisão da v1 (8 bloqueantes, 18 maiores, 20 menores; rastreio no Apêndice A). Decisões do dono mantidas; as escolhas novas da v2 foram aceitas pelo dono em 2026-12-14. Nada criado no GitHub ainda.
 
@@ -174,7 +174,7 @@ change: {from: fix, to: standard, reason: risk_area}
 outcome: {review_blocker: 0, rework: 0, test_env_bug: 0}
 ```
 
-- `reason` é enum: `size`, `risk_area`, `unknown`, `scope_change`, `user_choice`. Sem texto livre, sem nome de pessoa.
+- `reason` é enum: `size`, `risk_area`, `unknown`, `scope_change`, `user_choice`; num cancelamento valem também `moved_upstream` e `children_canceled` (v2.2). Sem texto livre, sem nome de pessoa.
 - Destino por `calibration` (11.1): `card_comment` (padrão, D21) ou `local` (`~/.local/share/sdd-kit/calibration/<projeto>.jsonl`) para tracker compartilhado com cliente ou público; `off` desliga.
 - Comparar projetos: só o resumo numérico sai da ferramenta, nunca texto do card.
 - Bug achado no ambiente de teste depois do aceite: volta o card a `in_progress` e soma `test_env_bug`. Depois de `released`: card novo `fix` ligado (`relates`) e evento no card original.
@@ -200,11 +200,12 @@ Estados: `captured`, `ready`, `in_cycle`, `in_progress`, `in_review`, `in_qa`, `
 | `delivered` | `accepted` | accept | usuário ou dono do produto | todo critério com evidência | `store_evidence`, `comment` |
 | `delivered` | `in_progress` | accept | usuário rejeita | nova branch | `set_state` |
 | `accepted`; `delivered` (`trivial`); `in_review` (`incident`, com merge) | `released` | ship --prod | usuário, sempre | saúde ok; versão em produção = SHA | `deploy(prod)`, `health`, `deployed_version` |
+| `captured` (card de review pós-incidente, nasce classificado `standard`) | `released` | review (modo pós-incidente) | usuário | review feito; cada achado mantido vira card `fix` | `set_state`, `comment` (v2.2) |
 | não terminal | `blocked` | qualquer | agente, com motivo | estado anterior gravado no evento | `set_state`, `comment` |
 | `blocked` | estado anterior | flow | usuário ou agente | dependência resolvida | `set_state` |
-| não terminal | `canceled` | flow, groom, investigate, plan-cycle | usuário | motivo do enum | `set_state`, `comment` |
+| não terminal | `canceled` | flow, groom, investigate, plan-cycle; intake só para card `upstream-pending` levado a doc (`moved_upstream`); fechamento de pai `architecture` (`children_canceled`) | usuário | motivo do enum | `set_state`, `comment` |
 
-- Pai `architecture`: fica `in_progress`; vai a `released` quando todos os filhos são terminais e ao menos um é `released`, ou a `canceled` se todos foram cancelados. Quem fecha: o `ship --prod` do último filho (`list_links(pai)`).
+- Pai `architecture`: fica `in_progress`; vai a `released` quando todos os filhos são terminais e ao menos um é `released`, ou a `canceled` se todos foram cancelados. Quem fecha: o comando que leva o último filho a terminal (`ship --prod`, ou um cancelamento), pela verificação de pai do CONTRACT.
 - `investigation`: o card fica `in_progress` durante o prazo; no fim, nova trilha no mesmo card ou `canceled`.
 - `captured` é só do card; `intake` é só do doc (o card nunca passa por `intake`).
 
@@ -568,7 +569,7 @@ Falta de requisito obrigatório: o flow diz o que falta, o comando que resolve, 
 | `/sdd-kit:outcome` | U7 | sdd-kit | 11 |
 | `/sdd-kit:groom` | 2 | sdd-kit | 2 (curto), 3 (completo) |
 | `/sdd-kit:plan-cycle` | 3 | sdd-kit | 3 |
-| `/sdd-kit:week` | 3.1 | sdd-kit-design | 9 |
+| `/sdd-kit-design:week` | 3.1 | sdd-kit-design | 9 |
 | `/sdd-kit:design` | 4 | sdd-kit | 3 (plano curto), 10 (RFC) |
 | `/sdd-kit:build` | 5 e 5→6 | sdd-kit | 2 |
 | `/sdd-kit:pr` | 6 | sdd-kit | 2 |
@@ -600,7 +601,7 @@ Regra contra sobreposição: uma skill por papel em cada etapa; o papel está no
 |---|---|
 | U1 | esclarecer → grilling (C) |
 | U2 | duplicados → adaptadores; contexto → ddd-glossary (K, só `domain` ≠ `off`) |
-| U3 | roteiro e síntese → user-interview, research-synthesis (C); o que se fala do problema → last30days (I, opcional); EventStorming → ddd-eventstorming (K, só `domain: full`) |
+| U3 | roteiro e síntese → user-interview, research-synthesis (C); o que se fala do problema → busca web do host (last30days rejeitada, 13.4); EventStorming → ddd-eventstorming (K, só `domain: full`) |
 | U4 | redação do PRD → prd-writing (C), preenchendo o modelo de seções do to-spec (C, só o modelo); posicionamento → marketing-psychology (I, opcional, só produto novo); subdomínios, canvas e mapa → ddd-strategic (K, só `full`) |
 | U5 | crítica → prd-critic (K) |
 | U6 | fatias → to-tickets (C); critérios por card → plan-issue (B) |
@@ -636,16 +637,16 @@ Licença conferida em 2026-12-14 por `gh api repos/<dono>/<repo>` (campo `licens
 | user-interview, research-synthesis, prd-writing | assimovt/productskills | MIT | 66f9cee5868d | C | sim | Copiar | U3, U4 | 6 |
 | Product-Manager-Skills | deanpeters | CC BY-NC-SA | — | — | sim | Rejeitar: não comercial | — | — |
 | product-manager-skills | Digidai | CC BY-NC-SA | — | — | sim | Rejeitar: não comercial; update com rede | — | — |
-| astryx oficial | meta/astryx | MIT | tag v0.7.24 | I | sim | Instalar fixado; o pacote npm `astryx` não é da Meta: nunca instalar | 5 com tela | 9 |
-| astryx (guia) | Firzus/agent-skills | MIT | 7dc09e568e1b | C | sim (contra v0.1.7) | Copiar depois de reconferir contra v0.7.24 | 5 com tela | 9 |
+| astryx oficial | meta/astryx | MIT | tag v0.7.24 = 43ab38621760 | I | sim | Instalar fixado; CLI `@astryxdesign/cli@0.7.24` exato como dependência de desenvolvimento; o pacote npm `astryx` não é da Meta: nunca instalar; nunca `npm i -g`, `init --user` nem `gap-report --confirm-public` | 5 com tela | 9 |
+| astryx (guia) | Firzus/agent-skills | MIT | 7dc09e568e1b | C | sim (contra v0.7.24) | Copiado com correções (`plugins/sdd-kit-design/skills/astryx-guide`) | 5 com tela | 9 |
 | astryx (akillness) | akillness/jeo-skills | MIT | — | — | sim | Rejeitar: API inventada | — | — |
 | anatomy | wheresryan22/anatomy | MIT | — | — | sim | Rejeitar: pesada; `publish.mjs` lê o log da sessão | — | — |
 | hairline | lucasmarkes/hairline | MIT | 034f4bf9902c | I | sim | Instalar fixado, caminho sem navegador ou playwright-core fixado | U4 opcional | pós-10 |
 | agent-browser | vercel-labs/agent-browser | Apache-2.0 | d0f06133e8e3 | I | não: passo 0 | Instalar fixado se a leitura passar | 8 opcional | 3 |
-| frontend-design | anthropics/claude-plugins-official `plugins/frontend-design` | Apache-2.0 (`skills/frontend-design/LICENSE.txt`) | c976f697a0dd | I (marketplace oficial) | não: passo 9 | Instalar fixado se a leitura passar | 5 com tela, 3.1 | 9 |
-| hallmark | Nutlope/hallmark (repo presumido) | MIT | 04977e15f3df | I | não: passo 9 | Confirmar o repo e ler | 5 com tela, 3.1 | 9 |
-| last30days | mvanhorn/last30days-skill (repo presumido) | MIT | 5a014cefb19d | I | não: passo 6 | Ler; levantar rede e chaves | U3 opcional | 6 |
-| marketing-psychology | coreyhaines31/marketingskills `skills/marketing-psychology` (repo presumido) | MIT | 64d38bd2457a | I | não: passo 6 | Ler | U4 opcional | 6 |
+| frontend-design | anthropics/claude-plugins-official `plugins/frontend-design` | Apache-2.0 (`skills/frontend-design/LICENSE.txt`) | c976f697a0dd | I (marketplace do kit, `git-subdir` fixado) | sim | Instalar fixado | 5 com tela, 3.1 | 9 |
+| hallmark | Nutlope/hallmark (confirmado) | MIT | 04977e15f3df | I (marketplace do kit, `git-subdir` fixado) | sim | Instalar fixado; nunca rodar `install-hook.mjs` nem `install.mjs`; `imagegen` só com pedido (chave paga) | 5 com tela, 3.1 | 9 |
+| last30days | mvanhorn/last30days-skill | MIT | 5a014cefb19d | — | sim | Rejeitar: hook `Stop` global lê transcrições, lê cookies, manda dados de pessoas a serviços pagos, troca de versão sozinho | — | — |
+| marketing-psychology | coreyhaines31/marketingskills `skills/marketing-psychology` | MIT | 64d38bd2457a | C (só o SKILL.md; o plugin traz 53 skills) | sim | Copiar só o SKILL.md, quando entrar; vetar escassez e urgência falsas | U4 opcional | pós-1.0 |
 | HyperFrames | heygen-com/hyperframes | Apache-2.0 | 312d2f8d330c | I | não | Ler quando entrar | 10 opcional | pós-10 |
 | loop-engineering | cobusgreyling/loop-engineering (repo presumido) | MIT | 5c0c1d1c1939 | I | não | Ler quando entrar | 5 opcional | pós-10 |
 | unslop | não identificado (há vários repos com o nome e licenças diferentes) | a verificar no passo 0 | — | — | não | Fora da v1 | — | — |
@@ -733,7 +734,7 @@ Gatilho de retorno do ForceInjection: se os termos em conflito (mesmo nome com s
 ### 15.1 Regra
 
 - O kit é "MIT, exceto arquivos marcados Apache-2.0 ou CC-BY-SA-4.0".
-- `templates/ddd/`: CC-BY-SA-4.0 com LICENSE própria, crédito aos autores e nota do que mudou (decidido 2026-12-14).
+- `plugins/sdd-kit/templates/ddd/`: CC-BY-SA-4.0 com LICENSE própria, crédito aos autores e nota do que mudou (decidido 2026-12-14).
 - Arquivo copiado de terceiro MIT: mantém o aviso de copyright e de permissão original no topo, com `SPDX-License-Identifier: MIT`.
 - Arquivo derivado de Apache-2.0 (silent-failure-hunter, pr-test-analyzer, ForceInjection): continua Apache-2.0; cabeçalho `SPDX-License-Identifier: Apache-2.0`, copyright original e "Modified from <url>@<sha>: <o que mudou>". O NOTICE do upstream só é reproduzido se existir.
 - `NOTICE` na raiz: uma entrada por upstream, com URL, ref, licença e linha de copyright.
@@ -759,12 +760,12 @@ sdd-kit/
       adapters/deploy/ADAPTER.md
       adapters/<ferramenta>/conformance.md
       evals/<caso>/                    # casos de disparo e de não disparo, por skill
+      templates/ddd/                   # LICENSE CC-BY-SA-4.0, NOTICE.md
     sdd-kit-design/
       .claude-plugin/plugin.json
       skills/...
   schema/sdd-kit.schema.json
   schema/user-config.schema.json
-  templates/ddd/                       # LICENSE CC-BY-SA-4.0, NOTICE.md
   docs/design.md
   docs/step0.md                        # resultado do passo 0
   docs/vendor-review/<skill>.md        # notas, nunca cópias
@@ -818,6 +819,21 @@ Repo mínimo: `marketplace.json`, `plugin.json`, uma skill `/sdd-kit:ping` (remo
 
 Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sessão do usuário é a dona de toda branch.
 
+### Mudanças da v2.2 (construção dos passos 3–11)
+
+- `/sdd-kit:week` virou `/sdd-kit-design:week`: um plugin não publica comando no espaço de nomes de outro (D18 vale por plugin).
+- Card ainda não classificado (criado por intake, breakdown ou plan-cycle) grava `track: none · proposed: none · confirmed: none`.
+- Docs do upstream: operações `doc_comment` e `list_doc_comments` (o evento do doc mora num comentário); colapso de estados de doc: `intake`, `discovering`, `shaped` → `triaged`; `duplicate` → `killed`; `broken_down`, `measured` → `go`.
+- Plano aprovado: bloco `<!-- sdd-kit:plan v1 -->` com `sdd-kit:plan-approved <hash>`; o build de `standard` exige o hash.
+- `.sdd-kit.yml` ganha `qa: {start, url}` (opcional).
+- `templates/ddd/` mora em `plugins/sdd-kit/templates/ddd/` (com LICENSE CC-BY-SA-4.0 e NOTICE.md próprios): plugin instalado não leva arquivos da raiz do repo.
+- Lint de domínio no gate do produto: `/sdd-kit:domain init` copia `domain-lint.py` para `scripts/sdd-kit-domain-lint.py` do produto (MIT, só stdlib) e adiciona a linha ao `gate` depois do sim do usuário; o CI do produto não tem o plugin.
+- Terceiros instaláveis (frontend-design, astryx, hallmark) relistados no `marketplace.json` do kit, fixados por SHA (`git-subdir`).
+- Adaptador GitHub ganha o modo só REST (nuvem), e os adaptadores de agenda (Google Calendar, só leitura) e de página (artefatos do claude.ai, marcas no `db`).
+- Posse de branch: id da sessão = `SDD_KIT_SESSION`, senão o nome curto da sessão no app, senão `user`.
+- Evals: um caso de disparo e um de não disparo por comando novo; a meta de 17.7 (≥ 5 + ≥ 5 por skill) segue aberta.
+- O que o "pronto quando" de cada passo ainda pede de uso real está em `docs/real-use.md`.
+
 ## 17. Uso por outros devs (D16)
 
 1. Duas camadas de configuração (11.1, 11.2). Na v1: projeto completo; usuário só com `confirm`. Resto da camada do usuário: passos 5 e 9.
@@ -864,9 +880,9 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 | # | Questão | Dono | Até | Se a resposta for não |
 |---|---|---|---|---|
 | Q1 | Plugin declara dependência de outro? | mantenedor | passo 0 (e) | fallback de 12.2 |
-| Q2 | Mecanismo de instalação na nuvem (conta ou projeto)? | mantenedor | passo 0 (b) | `.claude/settings.json` no projeto ou nuvem fora da v1 |
-| Q3 | Linear e `gh` na nuvem; fonte do token | mantenedor | passo 0 (c, d) | etapas só local |
-| Q4 | Marcas da página sobrevivem à republicação? | mantenedor | passo 0 (g) | armazenamento do artefato |
+| Q2 | Mecanismo de instalação na nuvem (conta ou projeto)? | mantenedor | respondida 2026-12-14: conta do claude.ai, sessão aberta depois da instalação | — |
+| Q3 | Linear e `gh` na nuvem; fonte do token | mantenedor | respondida em parte: `gh` só pela REST (GraphQL bloqueada), repo anexado à sessão; Linear na nuvem não testado (sem ticket) | etapas de card Linear só local |
+| Q4 | Marcas da página sobrevivem à republicação? | mantenedor | respondida: sim, no `db` do artefato | — |
 | Q5 | Repos e licenças de unslop, teach, 21st | mantenedor | passo 0 | ficam fora |
 | Q6 | Licença do NTCoding/claude-skillz | mantenedor | passo 8 | checklist escrito do zero (14.4) |
 | Q7 | Adaptador de métricas para a U7 | mantenedor | passo 11 | entrada manual continua |

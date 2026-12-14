@@ -54,3 +54,15 @@ jobs:
           for f in schema/examples/invalid/*.yml; do
             if uvx check-jsonschema==0.40.0 --schemafile schema/sdd-kit.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
           done
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: bash tests/card-cleanup.sh
+      - run: bash tests/calibration.sh
+      - run: bash tests/domain-lint.sh
+      - run: bash tests/kit-structure.sh
+      - name: Domain lint of the kit's own glossary
+        run: python3 scripts/sdd-kit-domain-lint.py docs/domain --level glossary --require-terms
+      - name: Product copy of the lint equals the plugin copy
+        run: cmp scripts/sdd-kit-domain-lint.py plugins/sdd-kit/scripts/domain-lint.py

@@ -1,0 +1,11 @@
+{
+  "name": "sdd-kit-design",
+  "version": "0.3.0",
+  "description": "Interface tools for sdd-kit: the weekly plan page (/sdd-kit-design:week) and UI build guidance for projects with has_ui.",
+  "license": "MIT",
+  "repository": "https://github.com/MatheusMartino97/sdd-kit",
+  "author": {
+    "name": "sdd-kit contributors"
+  },
+  "dependencies": ["sdd-kit"]
+}

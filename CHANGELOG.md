@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Steps 3 to 11 in one release. Track `standard`: full groom, short plan with an approval hash, full review (reviewer, plus `silent-failure-hunter` and `pr-test-analyzer` agents under Apache-2.0, plus an independent validator), QA with evidence, plan-cycle. Retro with `scripts/calibration.py`. Upstream: Notion doc adapter, intake, discover, shape, decide (prd-critic), breakdown, outcome; copied (MIT) user-interview, research-synthesis, prd-writing, to-tickets, spec and glossary formats. Handoff and the owner check before push. Domain: `/sdd-kit:domain`, DDD skills, lint, `templates/ddd/` (CC-BY-SA-4.0). New plugin `sdd-kit-design` with `/sdd-kit-design:week` (page on claude.ai artifacts, marks in its db) and the calendar and artifacts adapters. Tracks `architecture` (RFC mode), `investigation`, `incident`. GitHub adapter REST-only mode for cloud sessions. Config: optional `qa: {start, url}`.
+
 ## 0.2.0
 
 - Step 2: `/sdd-kit:flow` with tracks `trivial` and `fix`; stages groom (short), build, pr, review (light, clean-context subagent), ship (9a, `--prod` 9b), accept; calibration events. Copied and adapted (MIT): ponytail, tdd, grilling, verification-before-completion; debugging merges root-cause with systematic-debugging. Schemas ship inside the plugin. Starter trigger evals. PR-only mode (`tracker: none`): the pull request is the card; the kit uses it on itself (`.sdd-kit.yml`, `scripts/gate.sh`).

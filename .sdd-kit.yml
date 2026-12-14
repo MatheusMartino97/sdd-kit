@@ -3,7 +3,8 @@ version: 1
 tracker: none
 code_host: github
 language: pt-BR
-gate: ["./scripts/gate.sh"]
+gate: ["./scripts/gate.sh"]  # runs the domain lint too
+domain: glossary
 risk_areas:
   - path: "schema/**"
   - path: ".githooks/**"

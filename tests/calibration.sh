@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# calibration.py turns event blocks into retro metrics.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cal="$root/plugins/sdd-kit/scripts/calibration.py"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+fail() { echo "FAIL: $1"; exit 1; }
+ev() { printf '<!-- sdd-kit:event v1 -->\\nkit: 0.3.0 · cmd: %s · state: %s · track: %s · proposed: %s · confirmed: %s%s' "$@"; }
+check() { # check <name> <python asserts on d> ; reads the output from $out
+  echo "$out" | python3 -c "import json,sys; d=json.load(sys.stdin)
+$2" || fail "$1: $out"
+}
+
+# 1. Base metrics: three classified cards, outcomes, an even-count median.
+cat > "$tmp/in.json" <<JSON
+[{"card":"pr-1","comments":[
+ {"body":"$(ev flow captured fix fix fix '')","created_at":"2026-12-14T10:00:00Z"},
+ {"body":"$(ev build in_progress fix fix fix '')","created_at":"2026-12-14T10:05:00Z"},
+ {"body":"$(ev review in_review fix fix fix '\noutcome: {review_blocker: 1, rework: 2, test_env_bug: 1}')","created_at":"2026-12-14T11:00:00Z"},
+ {"body":"$(ev 'ship --prod' released fix fix fix '')","created_at":"2026-12-14T12:05:00Z"},
+ {"body":"plain comment","created_at":"2026-12-14T12:06:00Z"}]},
+ {"card":"pr-2","comments":[
+ {"body":"$(ev flow captured standard fix standard '\nchange: {from: fix, to: standard, reason: user_choice}')","created_at":"2026-12-14T10:00:00Z"},
+ {"body":"$(ev build in_progress standard fix standard '\nchange: {from: standard, to: architecture, reason: size}')","created_at":"2026-12-14T10:30:00Z"}]},
+ {"card":"pr-3","comments":[
+ {"body":"$(ev flow captured fix fix fix '')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev build in_progress fix fix fix '')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev 'ship --prod' released fix fix fix '')","created_at":"2026-12-14T13:00:00Z"}]}]
+JSON
+out="$(python3 "$cal" "$tmp/in.json")"
+check base '
+assert d["cards"]==3 and d["unclassified"]==0 and d["skipped_malformed"]==0, d
+assert d["confirmed_without_change_pct"]==66.7, d
+assert d["changes_by_reason"]=={"user_choice":1,"size":1}, d
+assert d["reclassified_mid_work_pct"]==33.3, d
+assert d["review_blockers_by_track"]["fix"]==1, d
+assert d["rework"]==2 and d["test_env_bugs"]==1 and d["bug_rate_pct"]==33.3, d
+assert d["median_lead_time_hours_by_track"]=={"fix":3.0}, d
+'
+out="$(python3 "$cal" < "$tmp/in.json")"
+check stdin 'assert d["cards"]==3, d'
+echo "PASS: calibration base metrics"
+
+# 2. An event before classification (none/none) is not the classification event.
+cat > "$tmp/pre.json" <<JSON
+[{"card":"pr-4","comments":[
+ {"body":"$(ev plan-cycle captured none none none '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev flow captured standard fix standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"pr-5","comments":[
+ {"body":"$(ev plan-cycle captured none none none '')","created_at":"2026-12-14T08:00:00Z"}]}]
+JSON
+out="$(python3 "$cal" "$tmp/pre.json")"
+check pre-classification '
+assert d["cards"]==1 and d["unclassified"]==1, d
+assert d["confirmed_without_change_pct"]==0.0, d
+'
+echo "PASS: calibration classification event"
+
+# 3. Mid-work reclassification counts cards, not changes; a change without a reason is not counted.
+cat > "$tmp/mid.json" <<JSON
+[{"card":"a","comments":[
+ {"body":"$(ev flow captured fix fix fix '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev build in_progress standard fix fix '\nchange: {from: fix, to: standard, reason: size}')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev build in_progress architecture fix fix '\nchange: {from: standard, to: architecture, reason: risk_area}')","created_at":"2026-12-14T10:00:00Z"}]},
+ {"card":"b","comments":[
+ {"body":"$(ev flow captured fix fix fix '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev build in_progress standard fix fix '\nchange: {from: fix, to: standard}')","created_at":"2026-12-14T09:00:00Z"}]}]
+JSON
+out="$(python3 "$cal" "$tmp/mid.json" 2>"$tmp/mid.err")"
+check mid-work '
+assert d["cards"]==2, d
+assert d["reclassified_mid_work_pct"]==50.0, d
+assert d["changes_by_reason"]=={"size":1,"risk_area":1}, d
+assert d["confirmed_without_change_pct"]==0.0, d
+'
+grep -q 'card b.*reason' "$tmp/mid.err" || fail "missing reason not reported: $(cat "$tmp/mid.err")"
+echo "PASS: calibration mid-work by card"
+
+# 4. A marker anywhere in the body is read; a malformed block is counted and reported.
+cat > "$tmp/bad.json" <<JSON
+[{"card":"c","comments":[
+ {"body":"Resumo da etapa.\n$(ev flow captured fix fix fix '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"<!-- sdd-kit:event v1 -->\nkit 0.3.0 cmd flow","created_at":"2026-12-14T08:30:00Z"}]}]
+JSON
+out="$(python3 "$cal" "$tmp/bad.json" 2>"$tmp/bad.err")"
+check malformed 'assert d["cards"]==1 and d["skipped_malformed"]==1, d'
+grep -q 'card c, created_at 2026-12-14T08:30:00Z' "$tmp/bad.err" || fail "malformed block not reported: $(cat "$tmp/bad.err")"
+echo "PASS: calibration malformed blocks"
+
+# 5. Local JSONL lines merge into the matching card events; a line without card is reported.
+cat > "$tmp/loc.json" <<JSON
+[{"card":"d","comments":[
+ {"body":"$(ev flow captured fix fix fix '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev build in_progress standard fix fix '')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review standard fix fix '')","created_at":"2026-12-14T10:00:00Z"}]}]
+JSON
+cat > "$tmp/loc.jsonl" <<'JSONL'
+{"card":"d","ts":"2026-12-14T09:00:02Z","change":{"from":"fix","to":"standard","reason":"scope_change"}}
+{"card":"d","ts":"2026-12-14T10:00:01Z","outcome":{"review_blocker":2,"rework":1,"test_env_bug":0}}
+{"ts":"2026-12-14T10:00:01Z","outcome":{"rework":5}}
+JSONL
+out="$(python3 "$cal" "$tmp/loc.json" --jsonl "$tmp/loc.jsonl" 2>"$tmp/loc.err")"
+check jsonl '
+assert d["cards"]==1, d
+assert d["changes_by_reason"]=={"scope_change":1}, d
+assert d["reclassified_mid_work_pct"]==100.0, d
+assert d["review_blockers_by_track"]=={"standard":2}, d
+assert d["rework"]==1, d
+'
+grep -q 'jsonl line 3: missing card' "$tmp/loc.err" || fail "bad jsonl line not reported: $(cat "$tmp/loc.err")"
+echo "PASS: calibration comments + jsonl"
+
+# 6. Bad arguments: usage on stderr, exit 2.
+for args in "--bogus" "$tmp/in.json $tmp/pre.json" "--jsonl"; do
+  rc=0; python3 "$cal" $args >/dev/null 2>"$tmp/args.err" || rc=$?
+  [ "$rc" = 2 ] || fail "args '$args': expected exit 2, got $rc"
+  grep -q usage "$tmp/args.err" || fail "args '$args': no usage on stderr"
+done
+echo "PASS: calibration bad arguments"
