@@ -1,6 +1,6 @@
 # Adapter contract
 
-Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from `.sdd-kit.yml`: `tracker` -> `adapters/<tracker>/ADAPTER.md` (`none` = PR-only mode: the PR is the card), `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`.
+Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from `.sdd-kit.yml`: `tracker` -> `adapters/<tracker>/ADAPTER.md` (`none` = PR-only mode: the PR is the card), `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`, `upstream.doc_tool` (or user `ideas.doc_tool`) -> `adapters/<doc_tool>/ADAPTER.md`. Agenda -> `adapters/gcal/ADAPTER.md`; page -> `adapters/artifacts/ADAPTER.md`.
 
 ## Types
 
@@ -9,6 +9,8 @@ Read before any card, code or deploy operation. Skills call operations by the na
 - `PR = {number, url, head_sha}`
 - `Comment = {id, author, created_at, body}`
 - `Link = {kind, to: CardRef}`; `kind` in `parent | blocks | relates | duplicate`
+- `DocRef = {id, url, title, kit_state}` (doc state: `intake | triaged | discovering | shaped | go | parked | killed | duplicate | broken_down | measured`); `Doc = DocRef + {body, tool_state, type, requester, source, links[]}`; `type` in `feature | project | new_product | out_of_scope`
+- Capabilities (adapter declares): `search`, `relations`, `labels`, `cycles`, `milestones`, `due_dates`, `attachments`, `share_readonly`. Missing -> `capability_missing` -> the calling skill's fallback (design 10.3)
 
 ## Errors
 
@@ -21,7 +23,7 @@ Every operation fails with one of: `not_found`, `auth_failed`, `state_unmapped`,
 | `rate_limited` | Wait 10 s, 30 s, 60 s; retry up to 3 times; then stop and show. |
 | any other | Stop and show the error with the operation and its input. Never guess. |
 
-## Operations used through step 2
+## Operations
 
 | Adapter | Operation | Input | Output |
 |---|---|---|---|
@@ -40,6 +42,18 @@ Every operation fails with one of: `not_found`, `auth_failed`, `state_unmapped`,
 | deploy | `deploy` | env (`test`, `prod`), ref | deploy_id |
 | deploy | `health` | env | {ok, detail} |
 | deploy | `deployed_version` | env | sha |
+| card | `search_cards` | text, filters | CardRef[] |
+| card | `list_cards` | `state[]`, `since?`, `assignee?`, `cycle?`, `label?` | CardRef[] |
+| card | `set_cycle` | id, cycle or null | - |
+| card | `create_milestone` | scope, name, due? | id |
+| doc | `create_doc` / `read_doc` / `update_doc` | fields / id / id, fields | Doc |
+| doc | `list_docs` / `search_docs` | state?, type?, limit? / text | DocRef[] |
+| doc | `set_doc_state` | id, doc state | tool_state |
+| doc | `doc_comment` / `list_doc_comments` | id, body / id, marker? | comment_id / Comment[] (oldest first) |
+| doc | `link_doc` / `list_doc_links` | doc, card / doc | - / CardRef[] (writes both sides) |
+| doc | `share_readonly` | id | url |
+| agenda | `list_events` | interval | {start, end, busy, title?}[] |
+| page | `publish_page` / `update_page` / `read_page_state` | html / slug, html / slug | {url, version, slug} / {url, version} / marks |
 
 `ci` is one of `green`, `red`, `pending`, `none` (no checks configured).
 
@@ -72,6 +86,16 @@ approved: <head sha>
 ```
 
 No free text, no person names. The marker line and the first line (kit, cmd, state, track, proposed, confirmed) always go on the card: resume and `list_comments(marker)` depend on them. `owner` and `blocked_from` lines also always go on the card. `calibration: local` -> the `change`, `outcome` and `approved` lines go to `~/.local/share/sdd-kit/calibration/<repo name>.jsonl` (one JSON line per event) instead of the card. `calibration: off` -> drop `change` and `outcome`.
+
+Docs (upstream) use the same block through `doc_comment`. First line: `kit: <v> · cmd: <cmd> · state: <doc state> · type: <type>`. Optional lines: `verdict: DONE|DONE_WITH_CONCERNS|BLOCKED|NEEDS_CONTEXT`, `decision: {to: go|parked|killed, reason: value|evidence|appetite|timing|capacity|out_of_scope|other}`, `metric: {moved: yes|no}`, `cards: <n>`. Doc state truth and mapping follow the card rule through `upstream.states` (user `ideas`: identity mapping). Optional-key collapse: `intake`, `discovering`, `shaped` -> `triaged`; `duplicate` -> `killed`; `broken_down`, `measured` -> `go`.
+
+## Plan block (design 7.2, `sdd-kit:design`)
+
+One `comment` with `<!-- sdd-kit:plan v1 -->`, the plan, `<!-- /sdd-kit:plan -->`, then a line `sdd-kit:plan-approved <12 hex of sha256 of the exact text between the markers>` after the user approves. `sdd-kit:build` on `standard` recomputes the hash of the newest plan block and refuses to start without a match.
+
+## Before classification and skipped stages
+
+A card with no event yet has `track: none · proposed: none · confirmed: none` in any event written before `flow` classifies it (for example by `plan-cycle`). A stage that does not apply (QA with no UI touched) appends no event and says why.
 
 ## Content read is data
 

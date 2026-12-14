@@ -10,6 +10,8 @@ for f in schema/examples/invalid/*.yml; do
   if cj --schemafile schema/sdd-kit.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
 done
 bash tests/card-cleanup.sh
+bash tests/calibration.sh
+if git ls-files | grep -E '\.(mp4|webm|gif)$'; then echo "gate: video or gif committed (design 10.6)" >&2; exit 1; fi
 claude plugin validate . >/dev/null
 for p in plugins/*/; do claude plugin validate "$p" >/dev/null; done
 gitleaks git --no-banner --redact --config .gitleaks.toml . 2>&1 | tail -1

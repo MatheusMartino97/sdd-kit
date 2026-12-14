@@ -9,7 +9,7 @@ metadata:
 
 # /sdd-kit:flow <card id | description>
 
-Orchestrate. The user's session owns every branch (until kit step 7). Read first, once per session: `<plugin root>/reference/config.md`, `<plugin root>/reference/tracks.md`, `<plugin root>/adapters/CONTRACT.md`, and the adapter files `.sdd-kit.yml` selects. `<plugin root>` = two directories above this skill's base directory.
+Orchestrate. Branch ownership follows the newest `owner` line (`sdd-kit:handoff`); by default the user's session owns every branch. Read first, once per session: `<plugin root>/reference/config.md`, `<plugin root>/reference/tracks.md`, `<plugin root>/adapters/CONTRACT.md`, and the adapter files `.sdd-kit.yml` selects. `<plugin root>` = two directories above this skill's base directory.
 
 ## 1. Preflight
 
@@ -21,6 +21,7 @@ Orchestrate. The user's session owns every branch (until kit step 7). Read first
 
 - `tracker: none` (PR-only mode): a card id is `pr-<n>` or a PR url; never create a ticket anywhere. A `fix` card is born as a draft PR (adapters/none).
 - Argument is a card id: `read_card`; then `list_comments(marker="sdd-kit:event")` and derive `kit_state` (CONTRACT). Terminal (`released`, `canceled`): say so and stop. Tool state contradicts the newest event: show both, ask which holds.
+- A card whose only events have `track: none` (from intake, breakdown or plan-cycle) is unclassified: classify and confirm (step 3). A card labelled `upstream-pending` (or with that line in a PR-only card) is not built: point to `/sdd-kit:intake`.
 - Card already has events: resume at the next stage of its confirmed track given `kit_state`; say which stage and why.
 - Argument is a description with no card: allowed only if the confirmed track is `trivial` (the card is created after the code, before the PR, by `sdd-kit:pr`). For any other track, `create_card` first (title from the description, body = description, state `captured`) once the user confirms the track.
 
@@ -28,7 +29,7 @@ Orchestrate. The user's session owns every branch (until kit step 7). Read first
 
 Follow tracks.md: hard rules, proposal line, one-click confirmation. Entry states: `trivial` accepts `captured`; `fix` needs `ready` or `in_cycle`, and its short groom (run here) moves `captured` -> `ready`.
 
-Unavailable track (`standard`, `architecture`, `investigation`, `incident` before their kit step): say "trilha <id> ainda não existe nesta versão do kit" and stop. Never go below the risk minimum to make a card fit.
+Never go below the risk minimum to make a card fit. Entry states: `standard` and `architecture` need `ready` or `in_cycle` (run the full groom first when `captured`); `investigation` and `incident` accept `captured`.
 
 ## 4. Run the track
 
@@ -38,6 +39,10 @@ Invoke each stage skill in order; stop at every user decision a stage defines.
 |---|---|
 | `trivial` | `sdd-kit:build` -> `sdd-kit:pr` -> `sdd-kit:ship` -> `sdd-kit:ship --prod` |
 | `fix` | `sdd-kit:groom` -> `sdd-kit:build` -> `sdd-kit:pr` -> `sdd-kit:review` -> `sdd-kit:ship` -> `sdd-kit:accept` -> `sdd-kit:ship --prod` |
+| `standard` | `sdd-kit:groom` (full) -> `sdd-kit:design` (short plan, approved before code) -> `sdd-kit:build` -> `sdd-kit:pr` -> `sdd-kit:review` (full) -> `sdd-kit:qa` (if `has_ui` and the diff touches `ui_paths`) -> `sdd-kit:ship` -> `sdd-kit:accept` -> `sdd-kit:ship --prod` |
+| `architecture` | `sdd-kit:groom` (full) -> `sdd-kit:design` (RFC mode, approved) -> `sdd-kit:breakdown` (child cards, each through its own flow); the parent stays `in_progress` and `ship --prod` of the last child closes it |
+| `investigation` | `sdd-kit:investigate` |
+| `incident` | `sdd-kit:incident` |
 
 Between stages: re-read `pr_status` and the newest event. CI red, or a blocking finding the user accepts -> `set_state(in_progress)`, event, back to build. Check the alarms of tracks.md after every build.
 

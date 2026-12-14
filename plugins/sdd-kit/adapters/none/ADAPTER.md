@@ -23,6 +23,10 @@ The card's own text (description, groom sections: Reprodução, Resultado espera
 | `create_card` | see Birth of the card |
 | `update_card` | `update_pr(body/title)` (GitHub adapter, REST fallback). `labels`, `assignee`, `priority`, `due`, `milestone`: `capability_missing`; record them only in the body if the user asks |
 | `set_state` | On a merged or closed PR: no-op (the event block carries the state). Otherwise a projection, applied through `gh`: `captured`, `ready`, `in_cycle`, `in_progress` -> draft (`gh pr ready <n> --undo`); `in_review`, `in_qa` -> ready for review (`gh pr ready <n>`); `delivered`, `accepted`, `released` -> merged (done by `ship`; never merge here); `canceled` -> `gh pr close <n>` after the user confirms; `blocked` -> no change. The event block is the truth |
+| `list_cards` | `gh pr list --state all --limit 200 --json number,url,title,body,isDraft,state,mergedAt` (REST-only mode: `gh api repos/{o}/{r}/pulls?state=all&per_page=100`); keep PRs whose body has `<!-- sdd-kit:card -->`; kit_state from each PR's newest event; `since` on the newest event time; `cycle` filter = `Ciclo: <date>` line in the card section; `assignee`/`label` filters: `capability_missing` |
+| `search_cards` | `capability_missing` -> fallback `list_cards` + local text filter on title and card section |
+| `set_cycle` | `capability_missing` -> `plan-cycle` writes `Ciclo: <date>` in the card section via `update_card` |
+| `create_milestone` | `capability_missing` -> a `Marco: <name>` line in the card section |
 | `comment` | `pr_comment` |
 | `list_comments` | `list_pr_comments`, oldest first, local `marker` filter |
 | `link` / `list_links` | fallback: a `<!-- sdd-kit:links -->` block at the end of the PR body, one line `<kind>: <url>` each; read it back from the body |

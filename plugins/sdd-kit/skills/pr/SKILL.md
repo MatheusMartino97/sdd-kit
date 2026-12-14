@@ -34,3 +34,7 @@ Head `<full head sha>`: <each gate command> -> <result line>. <fix: test FAIL be
 5. Link the PR to the card (skip with `tracker: none`) (`update_card` with the PR url in the body's link list, or the tracker's link field).
 6. `set_state(in_review)` and append the event (`cmd: pr · state: in_review`).
 7. Never mention or request review from a person on the PR unless the user asked in this session.
+
+## Owner check (before every push)
+
+Newest `owner` line in the card's events must name this session (id per `sdd-kit:handoff`, Session identity; default `user`). Otherwise refuse to push, show the owner, and stop.

@@ -8,6 +8,11 @@ Each copied file keeps its original notice at the top. Reading notes: docs/vendo
 - obra/superpowers — https://github.com/obra/superpowers @ 522986dabe61efd8bee711a6ffe30df679cf6195 — MIT — Copyright (c) 2025 Jesse Vincent
   plugins/sdd-kit/skills/verification-before-completion/, portions of plugins/sdd-kit/skills/debugging/
 - mattpocock/skills — https://github.com/mattpocock/skills @ dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf — MIT — Copyright (c) 2026 Matt Pocock
-  plugins/sdd-kit/skills/tdd/, plugins/sdd-kit/skills/grilling/
+  plugins/sdd-kit/skills/tdd/, plugins/sdd-kit/skills/grilling/, plugins/sdd-kit/skills/to-tickets/,
+  plugins/sdd-kit/reference/spec-template.md, plugins/sdd-kit/reference/glossary-format.md (glossary part of domain-modeling)
 - DietrichGebert/ponytail — https://github.com/DietrichGebert/ponytail @ 5cc61361772831d090f2f4c37129580d3be692ff — MIT — Copyright (c) 2026 DietrichGebert
   plugins/sdd-kit/skills/ponytail/ (SKILL.md only)
+- anthropics/claude-plugins-official — https://github.com/anthropics/claude-plugins-official @ c976f697a0dd0ea98e9836908c6954f490674239 — Apache-2.0 — Copyright (c) Anthropic (plugin author per plugins/pr-review-toolkit/.claude-plugin/plugin.json; upstream files carry no copyright line; no upstream NOTICE)
+  plugins/sdd-kit/agents/silent-failure-hunter.md, plugins/sdd-kit/agents/pr-test-analyzer.md (Apache-2.0; license text at plugins/sdd-kit/agents/LICENSE-Apache-2.0)
+- assimovt/productskills — https://github.com/assimovt/productskills @ 66f9cee5868d6daf9cf106b4a74090428d6fa83e — MIT — Copyright (c) 2026 Tair Asim
+  plugins/sdd-kit/skills/user-interview/, plugins/sdd-kit/skills/research-synthesis/, plugins/sdd-kit/skills/prd-writing/

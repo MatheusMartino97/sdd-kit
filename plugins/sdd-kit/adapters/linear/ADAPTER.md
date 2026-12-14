@@ -16,6 +16,10 @@
 | `list_comments` | `list_comments(issueId=id, orderBy=createdAt, limit=250)` | Page with `cursor` until `hasNextPage` is false. `marker` filter is local: keep comments whose body contains the marker. Sort oldest first |
 | `link` | `save_issue(id=from, parentId=to)` for `parent`; `blocks=[to]`; `relatedTo=[to]`; `duplicateOf=to` | Append-only |
 | `list_links` | `get_issue(id, includeRelations=true, fields=[relations,parentId])` plus `list_issues(parentId=id)` for children | Map to `Link[]` |
+| `search_cards` | `list_issues(team=<tracker_scope>, query=<text>, limit=50)` | CardRef[]; kit_state needs `list_comments` per card only when asked |
+| `list_cards` | `list_issues(team, state=<states[s]> per kit state, assignee="me"?, cycle?, label?, updatedAt>=since?)` | Collapsed states (e.g. `delivered`->`in_review`): fetch the tool state, then filter by each card's newest event |
+| `set_cycle` | `save_issue(id, cycle=<cycle id or name>)`; null -> `cycle=null` | `list_cycles(team)` once to resolve `current` |
+| `create_milestone` | `save_milestone(project=<scope>, name, targetDate?)` | Returns the id; cards get `projectMilestone` via `update_card(milestone)` |
 | `store_evidence` | `prepare_attachment_upload(issue, filename, contentType, size)` -> `curl -X PUT --data-binary @file` with every returned header verbatim within 60 s -> `create_attachment_from_upload(issue, assetUrl, title)` | `evidence: local` -> copy to `~/.local/share/sdd-kit/evidence/<repo>/<card>/` instead and return the path |
 
 Labels used by the kit: `blocked`, `sdd-kit:<track>` (optional, for filtering). Create a missing label only after the user confirms.

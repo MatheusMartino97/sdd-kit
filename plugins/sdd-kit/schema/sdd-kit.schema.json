@@ -291,6 +291,21 @@
     "confirm": {
       "const": "always",
       "description": "Forces one-click confirmation for everyone in the project."
+    },
+    "qa": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How sdd-kit:qa starts the app and where it opens it.",
+      "properties": {
+        "start": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://"
+        }
+      }
     }
   },
   "allOf": [
