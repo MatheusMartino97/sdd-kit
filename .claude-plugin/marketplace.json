@@ -1,0 +1,17 @@
+{
+  "name": "sdd-kit-marketplace",
+  "owner": { "name": "sdd-kit contributors" },
+  "metadata": {
+    "description": "Spec-driven development lifecycle for Claude Code: intake to release, scaled by track.",
+    "version": "0.0.1"
+  },
+  "plugins": [
+    {
+      "name": "sdd-kit",
+      "source": "./plugins/sdd-kit",
+      "description": "Lifecycle stages and flow tools: /sdd-kit:flow routes a card through its track.",
+      "version": "0.0.1",
+      "license": "MIT"
+    }
+  ]
+}

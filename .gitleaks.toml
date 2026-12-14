@@ -1,0 +1,28 @@
+# gitleaks config for sdd-kit. Pinned binary: v8.30.1 (see .githooks/pre-push and CI).
+title = "sdd-kit"
+
+[extend]
+useDefault = true
+
+# Personal and company data the default rules miss (D3).
+[[rules]]
+id = "email-address"
+description = "Email address (personal data must not enter the public repo)"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'''
+[rules.allowlist]
+regexes = ['''noreply@anthropic\.com''', '''@example\.(com|org)''', '''[0-9]+\+[A-Za-z0-9-]+@users\.noreply\.github\.com''', '''git@github\.com''']
+
+[[rules]]
+id = "br-phone"
+description = "Brazilian phone number"
+regex = '''\+?55\s?\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}'''
+
+[[rules]]
+id = "local-home-path"
+description = "Machine path that names a local user"
+regex = '''/(home|Users)/[a-z][a-z0-9_-]+/'''
+[rules.allowlist]
+regexes = ['''/home/runner/''', '''/(home|Users)/(you|user|me)/''']
+
+[allowlist]
+paths = ['''LICENSES/''', '''docs/sdd-kit-etapas\.jpg''']
