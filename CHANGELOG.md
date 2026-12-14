@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- The main marketplace keeps only local `./` sources again (claude.ai kept showing 0.2.0 and did not list `sdd-kit-design` with the `git-subdir` entries). The pinned third-party UI plugins move to `third-party/.claude-plugin/marketplace.json` (`sdd-kit-third-party`), for local Claude Code.
+- Trigger eval results recorded in `docs/real-use.md`.
+
 ## 0.3.0
 
 - Steps 3 to 11 in one release. Track `standard`: full groom, short plan with an approval hash, full review (reviewer, plus `silent-failure-hunter` and `pr-test-analyzer` agents under Apache-2.0, plus an independent validator), QA with evidence, plan-cycle. Retro with `scripts/calibration.py`. Upstream: Notion doc adapter, intake, discover, shape, decide (prd-critic), breakdown, outcome; copied (MIT) user-interview, research-synthesis, prd-writing, to-tickets, spec and glossary formats. Handoff and the owner check before push. Domain: `/sdd-kit:domain`, DDD skills, lint, `templates/ddd/` (CC-BY-SA-4.0). New plugin `sdd-kit-design` with `/sdd-kit-design:week` (page on claude.ai artifacts, marks in its db) and the calendar and artifacts adapters. Tracks `architecture` (RFC mode), `investigation`, `incident`. GitHub adapter REST-only mode for cloud sessions. Config: optional `qa: {start, url}`.

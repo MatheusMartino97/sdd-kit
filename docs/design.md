@@ -643,8 +643,8 @@ Licença conferida em 2026-12-14 por `gh api repos/<dono>/<repo>` (campo `licens
 | anatomy | wheresryan22/anatomy | MIT | — | — | sim | Rejeitar: pesada; `publish.mjs` lê o log da sessão | — | — |
 | hairline | lucasmarkes/hairline | MIT | 034f4bf9902c | I | sim | Instalar fixado, caminho sem navegador ou playwright-core fixado | U4 opcional | pós-10 |
 | agent-browser | vercel-labs/agent-browser | Apache-2.0 | d0f06133e8e3 | I | não: passo 0 | Instalar fixado se a leitura passar | 8 opcional | 3 |
-| frontend-design | anthropics/claude-plugins-official `plugins/frontend-design` | Apache-2.0 (`skills/frontend-design/LICENSE.txt`) | c976f697a0dd | I (marketplace do kit, `git-subdir` fixado) | sim | Instalar fixado | 5 com tela, 3.1 | 9 |
-| hallmark | Nutlope/hallmark (confirmado) | MIT | 04977e15f3df | I (marketplace do kit, `git-subdir` fixado) | sim | Instalar fixado; nunca rodar `install-hook.mjs` nem `install.mjs`; `imagegen` só com pedido (chave paga) | 5 com tela, 3.1 | 9 |
+| frontend-design | anthropics/claude-plugins-official `plugins/frontend-design` | Apache-2.0 (`skills/frontend-design/LICENSE.txt`) | c976f697a0dd | I (marketplace `sdd-kit-third-party`, `git-subdir` fixado) | sim | Instalar fixado | 5 com tela, 3.1 | 9 |
+| hallmark | Nutlope/hallmark (confirmado) | MIT | 04977e15f3df | I (marketplace `sdd-kit-third-party`, `git-subdir` fixado) | sim | Instalar fixado; nunca rodar `install-hook.mjs` nem `install.mjs`; `imagegen` só com pedido (chave paga) | 5 com tela, 3.1 | 9 |
 | last30days | mvanhorn/last30days-skill | MIT | 5a014cefb19d | — | sim | Rejeitar: hook `Stop` global lê transcrições, lê cookies, manda dados de pessoas a serviços pagos, troca de versão sozinho | — | — |
 | marketing-psychology | coreyhaines31/marketingskills `skills/marketing-psychology` | MIT | 64d38bd2457a | C (só o SKILL.md; o plugin traz 53 skills) | sim | Copiar só o SKILL.md, quando entrar; vetar escassez e urgência falsas | U4 opcional | pós-1.0 |
 | HyperFrames | heygen-com/hyperframes | Apache-2.0 | 312d2f8d330c | I | não | Ler quando entrar | 10 opcional | pós-10 |
@@ -828,7 +828,7 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 - `.sdd-kit.yml` ganha `qa: {start, url}` (opcional).
 - `templates/ddd/` mora em `plugins/sdd-kit/templates/ddd/` (com LICENSE CC-BY-SA-4.0 e NOTICE.md próprios): plugin instalado não leva arquivos da raiz do repo.
 - Lint de domínio no gate do produto: `/sdd-kit:domain init` copia `domain-lint.py` para `scripts/sdd-kit-domain-lint.py` do produto (MIT, só stdlib) e adiciona a linha ao `gate` depois do sim do usuário; o CI do produto não tem o plugin.
-- Terceiros instaláveis (frontend-design, astryx, hallmark) relistados no `marketplace.json` do kit, fixados por SHA (`git-subdir`).
+- Terceiros instaláveis (frontend-design, astryx, hallmark) fixados por SHA (`git-subdir`) num marketplace separado, `third-party/.claude-plugin/marketplace.json` (`sdd-kit-third-party`), só para o Claude Code local. O marketplace principal fica só com fontes locais `./`, para o claude.ai (0.3.1: com as entradas `git-subdir`, o claude.ai continuou mostrando a 0.2.0 e não listou o `sdd-kit-design`).
 - Adaptador GitHub ganha o modo só REST (nuvem), e os adaptadores de agenda (Google Calendar, só leitura) e de página (artefatos do claude.ai, marcas no `db`).
 - Posse de branch: id da sessão = `SDD_KIT_SESSION`, senão o nome curto da sessão no app, senão `user`.
 - Evals: um caso de disparo e um de não disparo por comando novo; a meta de 17.7 (≥ 5 + ≥ 5 por skill) segue aberta.

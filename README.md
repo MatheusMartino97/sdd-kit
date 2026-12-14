@@ -2,7 +2,7 @@
 
 A Claude Code plugin marketplace for spec-driven development. It covers the whole lifecycle, from a raw request to a released card, and scales the ceremony to each card's size and risk: a typo fix takes the `trivial` track, a contract change takes `architecture`.
 
-Status: 0.3.0, every step of `docs/design.md` section 16 built; what each step still needs from real use is in `docs/real-use.md`. No contract guarantee before 1.0.
+Status: 0.3.1, every step of `docs/design.md` section 16 built; what each step still needs from real use is in `docs/real-use.md`. No contract guarantee before 1.0.
 
 ## Install
 
@@ -20,7 +20,7 @@ Optional, for the weekly plan page and UI work:
 claude plugin install sdd-kit-design@sdd-kit-marketplace
 ```
 
-Optional third-party UI plugins, relisted here pinned to the commit the kit read (`docs/vendor-review/`): `frontend-design`, `astryx` (v0.7.24), `hallmark`. Install each the same way, for example `claude plugin install astryx@sdd-kit-marketplace`.
+Optional third-party UI plugins (`frontend-design`, `astryx` v0.7.24, `hallmark`), pinned to the commit the kit read (`docs/vendor-review/`), live in a separate marketplace so the main one keeps only local sources (claude.ai): `claude plugin marketplace add <this repo>/third-party`, then for example `claude plugin install astryx@sdd-kit-third-party`.
 
 Cloud sessions (claude.ai/code): add the marketplace `MatheusMartino97/sdd-kit` at claude.ai/customize (Plugins, Add marketplace), install the plugins there, then open a new session; a session only loads plugins installed before it started. In the cloud the GitHub adapter runs in REST-only mode and the repository must be attached to the session with write access.
 

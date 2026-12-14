@@ -1,0 +1,50 @@
+{
+  "name": "sdd-kit-third-party",
+  "owner": {
+    "name": "sdd-kit contributors"
+  },
+  "metadata": {
+    "description": "Optional third-party UI plugins for sdd-kit, pinned to the commit the kit read (docs/vendor-review/). Local Claude Code only.",
+    "version": "0.3.1"
+  },
+  "plugins": [
+    {
+      "name": "frontend-design",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-plugins-official.git",
+        "path": "plugins/frontend-design",
+        "sha": "c976f697a0dd0ea98e9836908c6954f490674239"
+      },
+      "description": "Third-party (Anthropic), pinned: visual direction for UI work. Optional for sdd-kit-design.",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "astryx",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/meta/astryx.git",
+        "path": "plugins/astryx",
+        "ref": "v0.7.24",
+        "sha": "43ab38621760cc135389f1e5ebfffaea134e4026"
+      },
+      "description": "Third-party (Meta), pinned v0.7.24: astryx component system. Optional; use with sdd-kit-design astryx-guide.",
+      "license": "MIT"
+    },
+    {
+      "name": "hallmark",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/Nutlope/hallmark.git",
+        "path": "skills",
+        "sha": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92"
+      },
+      "strict": false,
+      "skills": [
+        "./hallmark"
+      ],
+      "description": "Third-party (Nutlope), pinned: whole new pages. Optional. Never run its install-hook.mjs or install.mjs.",
+      "license": "MIT"
+    }
+  ]
+}
