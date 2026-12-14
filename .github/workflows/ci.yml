@@ -35,6 +35,7 @@ jobs:
           npm install -g @anthropic-ai/claude-code@2.1.339
           claude plugin validate .
           for p in plugins/*/; do claude plugin validate "$p"; done
+          claude plugin validate third-party
   schema:
     runs-on: ubuntu-24.04
     steps:
