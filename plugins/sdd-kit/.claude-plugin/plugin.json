@@ -1,6 +1,6 @@
 {
   "name": "sdd-kit",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Lifecycle stages and flow tools: /sdd-kit:flow routes a card through its track.",
   "license": "MIT",
   "repository": "https://github.com/MatheusMartino97/sdd-kit",

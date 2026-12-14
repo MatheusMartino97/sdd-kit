@@ -1,0 +1,21 @@
+# Valid example of .sdd-kit.yml (design 11.1). CI validates it against the schema.
+version: 1
+tracker: linear
+tracker_scope: ENG
+code_host: github
+language: pt-BR
+states:
+  ready: "Todo"
+  in_progress: "In Progress"
+  in_review: "In Review"
+  released: "Done"
+  canceled: "Canceled"
+risk_areas:
+  - path: "migrations/**"
+  - path: "auth/**"
+  - topic: personal data
+gate: ["pnpm lint", "pnpm test"]
+has_ui: true
+deploy:
+  test: {kind: command, command: "./scripts/deploy-test.sh", health_url: "https://test.example.com/health", version_url: "https://test.example.com/version"}
+  prod: {kind: manual}

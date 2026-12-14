@@ -1,0 +1,8 @@
+sdd-kit
+Copyright 2026 sdd-kit contributors
+Licensed under MIT, except files marked Apache-2.0 or CC-BY-SA-4.0 in their SPDX header.
+
+Third-party sources (one entry per upstream: URL, ref, license, copyright line).
+Each copied file keeps its original notice at the top. Reading notes: docs/vendor-review/.
+
+(none yet)
