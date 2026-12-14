@@ -1,0 +1,36 @@
+# Uso real: o que cada passo já provou e o que falta
+
+Passos 3 a 11 construídos num PR só (2026-12-14), por pedido do dono: um PR, sem PR por card e sem ticket em lugar nenhum, para não gastar minutos de CI. Por isso, nesta rodada, os comandos novos rodaram em seco sobre casos reais do próprio kit, ou contra este branch. O "pronto quando" de 16.2 que depende de calendário ou de pedidos de fora fica listado abaixo como pendente, com o que vai provar.
+
+| Passo | Já provado nesta rodada | Pendente de uso real | O que prova |
+|---|---|---|---|
+| 0b | b, c, d, g rodados (`docs/step0.md`) | Linear na nuvem (exige ticket de teste: fora por regra do dono) | um `read_card` Linear numa sessão na nuvem, num projeto que usa Linear |
+| 3 `standard` | review completo rodado sobre o diff deste PR (seção "Review completo deste PR") | ≥ 2 cards `standard` reais em `released` | dois cards `standard` com eventos de `groom` a `ship --prod` |
+| 4 retro | `calibration.py` testado (`tests/calibration.sh`) e rodado sobre os eventos reais dos PRs #3 a #5: `docs/retros/2026-12-14.md` | ajuste de limiar aprovado | a retro seguinte, com os cards `standard`, propõe e o dono aprova (ou recusa) um ajuste |
+| 5 Notion + intake | adaptador e conformidade N0–N16 escritos; intake em seco sobre 3 pedidos reais (abaixo) | ≥ 3 pedidos reais roteados, ≥ 1 bug virou card; conformidade Notion | rodar a conformidade numa base de teste do mantenedor; três intakes reais com card ou doc criado |
+| 6 upstream | discover, shape, decide (com crítico), breakdown escritos | ≥ 1 feature real de pedido a cards `ready` | um doc Notion indo de `triaged` a `broken_down` com cards ligados |
+| 7 posse | handoff e checagem de dono em build e pr | dois cards em paralelo sem push cruzado | dois cards, duas sessões, eventos `owner` diferentes, nenhum push recusado por engano |
+| 8 domínio | `domain: glossary` ligado no próprio kit, glossário do kit, lint no gate | — (o kit é um projeto real) | — |
+| 9 semana | página publicada com dados reais, marca gravada e mantida depois de republicar (0g) | página usada por uma semana inteira | `/sdd-kit-design:week` rodado no começo e replanejado no meio de uma semana real |
+| 10 trilhas especiais | `investigation` em seco sobre um caso real (abaixo); `incident` e RFC escritos | cada trilha usada ≥ 1 vez num caso real | um incidente real, um card `architecture` com RFC aprovado e filhos, uma investigação com card |
+| 11 outcome | outcome escrito (métrica manual) | ≥ 1 doc em `measured` | um doc `broken_down` com cards `released` há ≥ 14 dias e a métrica medida |
+| 17.7 evals | 1 caso de disparo + 1 de não disparo por comando novo | ≥ 5 + ≥ 5 por skill, ≥ 90% | rodar `claude plugin eval` antes da próxima versão com os casos completos |
+
+## Investigação em seco (passo 10, caso real)
+
+Pergunta: por que o hook de pre-push recusou um push cujos commits não tinham nada de errado?
+
+- Evidência: `.githooks/pre-push` roda `gitleaks git --log-opts=<range>` (só os commits enviados) e, depois, `gitleaks dir .`. O `gitleaks dir` varre a árvore inteira do disco, inclusive arquivos ignorados pelo `.gitignore` (8.30.1 não tem opção para respeitá-lo). Resultados locais de eval, ignorados e nunca commitados, tinham caminhos de máquina e dispararam a regra `local-home-path`.
+- Resposta: a varredura de pasta é redundante com a de commits e pega arquivos que nunca saem da máquina.
+- Recomendação: tirar a linha `gitleaks dir`, ou trocá-la por uma varredura só dos arquivos rastreados. Toca `.githooks/**`, área de risco: card `standard`.
+- Fechamento proposto: reclassificar para `standard` (fica para quando o dono abrir o card).
+
+## Intake em seco (passo 5, pedidos reais)
+
+| Pedido | Origem | Tipo (U2) | Duplicado? | Caminho |
+|---|---|---|---|---|
+| O hook de pre-push bloqueia push por arquivos ignorados | achado no passo 2 | bug | não | card `captured`; reprodução vira critério; mínimo `standard` (área de risco) |
+| O CI não roda os testes do gate (`tests/*.sh`) | review do PR #4 | melhoria | não | card `captured`; mínimo `standard` (`.github/**`) |
+| Adaptador GitHub na nuvem só pela REST | teste 0b | melhoria | não | feito neste PR (modo só REST); a conformidade REST fica para uma sessão na nuvem |
+
+Em modo só-PR, os dois primeiros virariam PRs rascunho. Ficaram sem PR nesta rodada, por pedido do dono.

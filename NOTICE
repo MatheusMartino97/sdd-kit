@@ -16,3 +16,11 @@ Each copied file keeps its original notice at the top. Reading notes: docs/vendo
   plugins/sdd-kit/agents/silent-failure-hunter.md, plugins/sdd-kit/agents/pr-test-analyzer.md (Apache-2.0; license text at plugins/sdd-kit/agents/LICENSE-Apache-2.0)
 - assimovt/productskills — https://github.com/assimovt/productskills @ 66f9cee5868d6daf9cf106b4a74090428d6fa83e — MIT — Copyright (c) 2026 Tair Asim
   plugins/sdd-kit/skills/user-interview/, plugins/sdd-kit/skills/research-synthesis/, plugins/sdd-kit/skills/prd-writing/
+- Firzus/agent-skills — https://github.com/Firzus/agent-skills @ 7dc09e568e1b69e30ac3096ed04861655860cf64 — MIT — Copyright (c) 2026 Firzus
+  plugins/sdd-kit-design/skills/astryx-guide/ (SKILL.md only, rechecked against meta/astryx v0.7.24)
+- ForceInjection/domain-driven-design-skills — https://github.com/ForceInjection/domain-driven-design-skills @ 8923ce99f228da64ef1ae2fe7f94b578e3046acb — Apache-2.0 — Copyright 2026 ForceInjection (domain-driven-design-skills contributors); no upstream NOTICE
+  plugins/sdd-kit/skills/ddd-eventstorming/, plugins/sdd-kit/skills/ddd-strategic/, plugins/sdd-kit/skills/ddd-model-review/
+- AgentiveStack/skills — https://github.com/AgentiveStack/skills @ 69375219cb690f048c209eada0db272fb6450173 — MIT — Copyright (c) 2026 AgentiveStack
+  plugins/sdd-kit/skills/ddd-glossary/
+- ddd-crew (bounded-context-canvas @ 4fa482d6521d9f4e4a0e26a639d52d01754cb07a, aggregate-design-canvas @ 16b6546bc0f9684a9f26de11fc415149619cd495, core-domain-charts @ 753e0a83a148d91d0f01b24dc3a2f7004aa58bd9, context-mapping @ 6362f2793fd57e8d6e0dc78ed1dbf797ce5aa6c8, eventstorming-glossary-cheat-sheet @ e9bcda0fb110bd9525929764419ec55978bec354, ddd-starter-modelling-process @ 1eff6def298d4212ceaf297e00970b0505347b5a) — https://github.com/ddd-crew — CC-BY-SA-4.0 — the DDD Crew and contributors
+  plugins/sdd-kit/templates/ddd/ (credit and changes in plugins/sdd-kit/templates/ddd/NOTICE.md)
