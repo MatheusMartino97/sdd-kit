@@ -54,3 +54,16 @@ O que mudou por causa deles:
 Validação: os achados foram conferidos no código antes da correção (o do escape com `od -c`). Segunda rodada (validador independente sobre o head corrigido `b12af93`): os 24 achados do primeiro revisor e os grupos dos outros dois conferidos um a um, todos corrigidos menos três parciais; oito problemas novos, um bloqueante (o teste de estrutura acusava o próprio comentário). Tudo corrigido no commit seguinte, menos o que segue pendente:
 - evals de não disparo ainda em trivia para week, decide, discover, domain, groom, handoff, intake, investigate, outcome e shape (sem efeito até os evals rodarem);
 - o teste de estrutura não confere o SHA fixado da nota de leitura nem a lista de sempre perguntar (critérios 2 e 5): conferidos à mão nos dois reviews.
+
+## Evals de disparo (17.7, primeira rodada, 2026-12-14)
+
+Rodados pelo dono no `main` da 0.3.0, com `claude plugin eval <plugin> --ablation none`, uma execução por caso.
+
+| Plugin | Casos | Passaram | Custo | Observação |
+|---|---|---|---|---|
+| `sdd-kit` | 37 | 37 (nota 1,00) | US$ 4,19 | `breakdown-fires`, `review-fires` e `shape-fires` bateram o limite de 3 turnos depois de chamar a skill: a nota conta a chamada, não o fim do trabalho |
+| `sdd-kit-design` | 2 | 1 | US$ 0,12 | `week-fires` com nota 0: a skill nunca ficou disponível |
+
+Por que `week-fires` falhou: o sandbox do eval carrega só o plugin testado. O `sdd-kit-design` declara dependência de `sdd-kit`, então o Claude Code o desliga ao iniciar (`plugin_errors`: `dependency-unsatisfied`, "Dependency \"sdd-kit\" is not installed"). Não havia skill `week` na lista, e o modelo foi procurar arquivos. O caso e a descrição estão certos. Para conferir, rodei o mesmo eval com a dependência tirada só na cópia local do manifesto, sem commit: `week-fires` 3 de 3 e `week-ignores` 3 de 3 com a descrição atual.
+
+Consequência: enquanto `claude plugin eval` não carregar dependências, o eval do `sdd-kit-design` só mede o disparo com a dependência tirada localmente, como acima. A dependência fica, porque é o que instala o kit junto com o plugin de design.
