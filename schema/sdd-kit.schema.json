@@ -21,6 +21,7 @@
         "captured",
         "ready",
         "in_cycle",
+        "planned",
         "in_progress",
         "in_review",
         "in_qa",
@@ -71,6 +72,13 @@
           "type": "string",
           "format": "uri",
           "description": "Returns the deployed commit SHA (plain text or JSON with a sha/commit/version field)."
+        },
+        "timeout_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240,
+          "default": 30,
+          "description": "The deploy command is killed after this many minutes (error timeout)."
         }
       },
       "if": {
@@ -286,7 +294,8 @@
         "card_attachment",
         "local"
       ],
-      "default": "card_attachment"
+      "default": "card_attachment",
+      "description": "Default card_attachment with a tracker; tracker none accepts only local (and defaults to it)."
     },
     "confirm": {
       "const": "always",
@@ -304,6 +313,106 @@
         "url": {
           "type": "string",
           "pattern": "^https?://"
+        }
+      }
+    },
+    "branch_format": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\{(card|slug)\\}",
+      "default": "sdd-kit/{card}-{slug}",
+      "description": "Card branch name template. Vars: {type} (conventional type), {card} (card id lowercased, or nocard), {slug} (title slug, <= 40 chars). Must contain {card} or {slug}."
+    },
+    "pr_title_format": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\{summary\\}",
+      "default": "{type}: {summary}",
+      "description": "PR title template. Vars: {type}, {scope}, {summary}, {card} (card id as written). Must contain {summary}."
+    },
+    "pr_body_refs": {
+      "type": "string",
+      "default": "",
+      "description": "Line added to the PR body, e.g. 'Fixes {card}'. Vars: {card}. Empty = no line."
+    },
+    "merge": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How ship merges a card's PR.",
+      "properties": {
+        "method": {
+          "enum": [
+            "squash",
+            "merge",
+            "rebase"
+          ],
+          "default": "squash"
+        },
+        "queue": {
+          "type": "boolean",
+          "default": false,
+          "description": "The target branch uses a merge queue: ship calls enqueue_merge instead of merge_pr."
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Branch PRs merge into. Default: the repo default branch."
+        },
+        "production_branch": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Branch whose merges reach production (CD deploys from it). Never a valid merge authorization target; merge-auth.py refuses it. `none` when no branch deploys to production. Unset with target main/master/production/prod/release: unattended merges are refused until it is set."
+        }
+      }
+    },
+    "authorized_actors": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Comment authors on the card tool whose sdd-kit:event, sdd-kit:approved and sdd-kit:plan-approved comments count, in the card tool's identity format: code-host logins for tracker none (PR comments), linear:<user id> for Linear, notion:<user id> for Notion. Absent: the card adapter's whoami plus actors with write, maintain or admin permission (adapter actor_permission). Anyone else is ignored and listed. Display names never match."
+    },
+    "code_authors": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^:]+$"
+      },
+      "description": "Code-host logins (never linear:/notion: ids) whose PRs get execution permission (review runs the code, QA starts the app) and whose PR comments count when the card tool is not the code host. Absent: the code adapter's whoami plus logins with write, maintain or admin permission on the repo."
+    },
+    "ci": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wait_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 360,
+          "default": 30,
+          "description": "wait_ci gives up after this many minutes (pending_timeout)."
+        },
+        "poll_seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 600,
+          "default": 60
+        }
+      }
+    },
+    "planning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_decisions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 7,
+          "description": "Cap on decisions asked of the user per card or doc; above it the agent decides the rest as Assumido: lines for one batch approval."
         }
       }
     }

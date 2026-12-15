@@ -101,7 +101,7 @@ for t in run-record.py quality-page.py run.schema.json quality.page publish_page
 done
 grep -qF "A page without marks declares nothing" plugins/sdd-kit/adapters/artifacts/ADAPTER.md || gaps="$gaps ADAPTER:no-marks"
 for f in plugins/sdd-kit/scripts/run-record.py plugins/sdd-kit/scripts/quality-page.py; do [ -f "$f" ] || gaps="$gaps $f"; done
-if [ -z "$gaps" ]; then echo "PASS: kit-structure run record (flow 4b)"
+if [ -z "$gaps" ]; then echo "PASS: kit-structure run record (flow 5b)"
 else bad "run record missing in flow or scripts:$gaps"; fi
 # ---- 10. spec rules (first real round): the short plan carries the fact audit, the results table,
 #         the principles and the autonomy contract; build reviews each commit and runs the gate once
@@ -144,5 +144,22 @@ grep -qF "owner_inputs_measured_cards" plugins/sdd-kit/skills/retro/SKILL.md || 
 grep -qF "owner_inputs: <n>}" plugins/sdd-kit/adapters/CONTRACT.md || gaps="$gaps CONTRACT:owner_inputs"
 if [ -z "$gaps" ]; then echo "PASS: kit-structure spec rules (plan sections, principles, autonomy, per-commit review)"
 else bad "spec rules gaps:$gaps"; fi
+# ---- 11. every script a plugin's hooks.json runs exists, and every skill has a fire and an ignore eval
+gaps=""
+for h in plugins/*/hooks/hooks.json; do
+  [ -f "$h" ] || continue
+  root=$(dirname "$(dirname "$h")")
+  for s in $(grep -oE '\$\{CLAUDE_PLUGIN_ROOT\}/[^"\\ ]+' "$h" | sed 's|${CLAUDE_PLUGIN_ROOT}/||'); do
+    [ -f "$root/$s" ] || gaps="$gaps $h:$s"
+  done
+done
+for d in plugins/*/skills/*/; do
+  p=$(basename "$(dirname "$(dirname "$d")")"); k=$(basename "$d")
+  case "$k" in astryx-guide) continue;; esac
+  ls -d "plugins/$p/evals/$k"-fire* >/dev/null 2>&1 || gaps="$gaps $p/$k:no-fire-eval"
+  ls -d "plugins/$p/evals/$k"-ignore* >/dev/null 2>&1 || gaps="$gaps $p/$k:no-ignore-eval"
+done
+if [ -z "$gaps" ]; then echo "PASS: kit-structure hooks scripts and eval pairs"
+else bad "hooks/evals gaps:$gaps"; fi
 
 [ "$errors" = 0 ] || { echo "kit-structure: $errors check(s) failed"; exit 1; }

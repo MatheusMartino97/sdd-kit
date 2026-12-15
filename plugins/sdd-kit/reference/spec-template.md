@@ -1,7 +1,7 @@
 <!--
 SPDX-License-Identifier: MIT
 Copyright (c) 2026 Matt Pocock
-Modified from https://github.com/mattpocock/skills/blob/dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf/skills/engineering/to-spec/SKILL.md: only the section template (<spec-template>) kept; process, issue-tracker publishing and ready-for-agent label removed; precedence note for the PRD fields of design 6.4 added
+Modified from https://github.com/mattpocock/skills/blob/dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf/skills/engineering/to-spec/SKILL.md: only the section template (<spec-template>) kept; process, issue-tracker publishing and ready-for-agent label removed; precedence note for the PRD fields of design 6.4 added; sdd-kit evidence definition (source, independence, depth by scale) added outside the template
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -31,6 +31,22 @@ Section model the prd-writing skill fills when writing a PRD (stage U4). The PRD
 - "Implementation Decisions" and "Testing Decisions" do not belong in a PRD (6.4 has no technical design); they go to the RFC of stage 4 or to the cards. Skip them in U4.
 - "Out of Scope" and "Further Notes" are optional in a PRD.
 - Headings and text are rendered in `language` from config.
+
+## Evidence (sdd-kit; the one definition discover, research-synthesis, user-interview and prd-critic cite)
+
+- **Source**: one origin of evidence, of one kind: `interview` (what a person said or did), `data` (a number with its source and period), `report` (a written account not produced for this request: ticket, support message, incident note, review), or `owner_judgment` (the doc owner's stated rationale; counts only when the requester is the owner or the request is internal tooling).
+- **Independent**: two sources are independent when they come from different people or different systems. Two quotes from one person are one source; a report that repeats an interview is not a second source; three interviews with three different people are three sources.
+- **Depth by scale** (the bar U3 aims for; proportional to what is at stake):
+
+| Doc | Requester | Bar |
+|---|---|---|
+| `feature` | owner (`self`) or internal tooling | 1 source; `owner_judgment` accepted |
+| `feature` | external (client, user, other team) | 2 independent sources |
+| `project` | any | 3 independent sources, at least 2 kinds |
+| `new_product` | any | 3 independent sources of the three kinds `interview`, `data`, `report`, plus market validation |
+
+- Below the bar: the gap is written in `## Problema` and the PRD goes on; the critic reports it as a concern (`DONE_WITH_CONCERNS`). Only a problem with no source at all, or a `new_product` below its bar, is `NEEDS_CONTEXT`.
+- Bugs and improvements are cards, not docs: they never wait on evidence.
 
 <spec-template>
 

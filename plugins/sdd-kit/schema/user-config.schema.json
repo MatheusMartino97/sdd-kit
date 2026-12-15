@@ -32,10 +32,30 @@
     "lessons_copy": {"type": ["string", "null"]},
     "quality": {
       "type": "object",
-      "description": "Turns on the run record and the quality page (flow, section 4b, run record). Absent = nothing is recorded.",
+      "description": "Turns on the run record and the quality page (flow, section 5b, run record). Absent = nothing is recorded.",
       "additionalProperties": false,
       "properties": {
         "page": {"type": "string", "description": "Slug of the private claude.ai artifact; written by the first publish."}
+      }
+    },
+    "autonomy": {
+      "enum": ["attended", "unattended"],
+      "default": "attended",
+      "description": "unattended: after the morning approval, flow runs build to merge without asking, only where merge_authorizations has an entry for the repo and target. Production deploy, messages to people, secrets and accept always ask."
+    },
+    "merge_authorizations": {
+      "type": "array",
+      "description": "Standing merge authorizations, added only by the user (the kit shows the entry and saves it on a yes). Checked only by scripts/merge-auth.py: exact repo key (with host; a repo without a host remote has no key) and exact target; never the production branch (project merge.production_branch).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repo", "target", "granted", "words"],
+        "properties": {
+          "repo": {"type": "string", "pattern": "^[a-z0-9.-]+(/[a-z0-9._-]+){2,}$", "description": "<host>/<owner>/<repo>, lowercased, as printed by project-config.sh --repo-key."},
+          "target": {"type": "string", "minLength": 1, "description": "Branch the authorization lets the kit merge into."},
+          "granted": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+          "words": {"type": "string", "minLength": 1, "description": "The user's words granting it, verbatim."}
+        }
       }
     }
   }

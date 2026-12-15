@@ -1,0 +1,3 @@
+# autonomy is attended or unattended.
+version: 1
+autonomy: always

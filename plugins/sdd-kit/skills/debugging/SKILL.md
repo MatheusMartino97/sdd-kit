@@ -5,7 +5,7 @@ license: MIT
 ---
 <!--
 SPDX-License-Identifier: MIT
-Portions copyright (c) 2025 Jesse Vincent, modified from https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/systematic-debugging/SKILL.md: iron law, pattern analysis, single-hypothesis probes and the three-failed-fixes rule merged into the sdd-kit root-cause procedure; supporting files and find-polluter.sh not copied (test-order bisection is described inline).
+Portions copyright (c) 2025 Jesse Vincent, modified from https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/systematic-debugging/SKILL.md: iron law, pattern analysis, single-hypothesis probes and the three-failed-fixes rule merged into the sdd-kit root-cause procedure, with the attempt count persisted per card; supporting files and find-polluter.sh not copied (test-order bisection is described inline).
 Original license text for those portions: LICENSE in this directory. The rest: sdd-kit contributors, MIT.
 -->
 
@@ -48,10 +48,10 @@ Prove the root before fixing: reproduce it, find the introducing commit, count t
 
 - Failing test first (`sdd-kit:tdd`), then ONE change at the root. No "while I'm here" changes.
 - Label every action: **root** (removes the proven cause), **containment** (holds the symptom: retry, timeout, skip, rollback; only with that label and a card for the root), **guard** (test, lint, gate, written rule that prevents the return). Every fixed root gets a guard. A guard that only hides the error (swallowed exception, silent skip) is a defect, not containment.
-- Fix did not work: stop and count. Fewer than 3 attempts: back to step 1 with the new evidence. 3 or more: stop fixing; the pattern is likely wrong. Report to the user and propose a new track (`investigation`) instead of attempt 4.
+- Fix did not work: stop and count it, in sdd-kit with `bash <plugin root>/scripts/run-state.sh counter <card> debug_attempts inc` (`<plugin root>` = two directories above this skill's base directory), so the count survives a new session. Up to 3 attempts: back to step 1 with the new evidence. Above 3 (exit 3): stop fixing; the pattern is likely wrong. Attended: report and propose a new track (`investigation`) instead of attempt 4; unattended: `blocked: retry_budget` with this report in the card comment (reference/tracks.md).
 
 ## 6. Report
 
-Problem; fishbone table (category, cause, fact/hypothesis, source); chain of whys; root and its proof; actions with labels. Scale to the size: a small bug fits in five lines. In sdd-kit the report goes into the commit message (cause) and the PR body.
+Problem; fishbone table (category, cause, fact/hypothesis, source); chain of whys; root and its proof; actions with labels. Scale to the size: a small bug fits in five lines. In sdd-kit the report goes into the PR body (reviewers never read it: they get only the card, the diff and the repo rules) and its cause line into the commit message.
 
 Red flags, each means back to step 1: "quick fix for now"; "just try X"; several changes at once; "skip the test, I'll check by hand"; "it's probably X" without a probe; one more attempt after two failures.

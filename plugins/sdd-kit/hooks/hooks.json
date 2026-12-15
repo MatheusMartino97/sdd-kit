@@ -1,0 +1,39 @@
+{
+  "description": "sdd-kit unattended runs, bound to the session that ran `run-state.sh session-start`: the Stop hook holds that session until the active card's pinned done_when commands are green (or a stop is recorded); the PreToolUse hook denies production deploy, acceptance, messages to people, secret and credential changes, unauthorized merges and pushes, and run-state tampering (fail closed while the session is active); SessionEnd removes the session record. Other sessions pass through.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/stop-guard.sh\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hard-gate.sh\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/hard_gate.py\" session-end",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # The kit's own gate: every check must exit 0. Run at the repo root.
 set -euo pipefail
+for tool in uvx claude gitleaks python3; do
+  command -v "$tool" >/dev/null || { echo "gate: $tool not found on PATH (the gate needs uvx, claude, gitleaks 8.30.1 and python3)" >&2; exit 1; }
+done
 cj() { uvx -q check-jsonschema==0.40.0 "$@"; }
 cj --check-metaschema schema/*.json
 diff -r schema/ plugins/sdd-kit/schema/ -x examples
@@ -22,15 +25,11 @@ shopt -u nullglob
 for f in schema/examples/invalid/*.yml; do
   if cj --schemafile schema/sdd-kit.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
 done
-bash tests/card-cleanup.sh
-bash tests/calibration.sh
-bash tests/domain-lint.sh
-bash tests/project-config.sh
-bash tests/kit-structure.sh
-bash tests/run-record.sh
-bash tests/quality-page.sh
-python3 scripts/sdd-kit-domain-lint.py docs/domain --level glossary --require-terms
-cmp -s scripts/sdd-kit-domain-lint.py plugins/sdd-kit/scripts/domain-lint.py || { echo "gate: scripts/sdd-kit-domain-lint.py differs from the plugin copy" >&2; exit 1; }
+shopt -s nullglob
+rejects schema/user-config.schema.json schema/examples/invalid-user/*.yml
+shopt -u nullglob
+bash tests/run-all.sh
+python3 plugins/sdd-kit/scripts/domain-lint.py docs/domain --level glossary --require-terms
 files=$(git ls-files)
 if grep -E '\.(mp4|webm|gif)$' <<<"$files"; then echo "gate: video or gif committed (design 10.6)" >&2; exit 1; fi
 # Optional private denylist (terms that must never be committed). The file lives outside the repo;
@@ -45,5 +44,6 @@ else
 fi
 claude plugin validate . >/dev/null
 for p in plugins/*/; do claude plugin validate "$p" >/dev/null; done
+claude plugin validate third-party >/dev/null
 gitleaks git --no-banner --redact --config .gitleaks.toml . 2>&1 | tail -1
 echo "gate: green"

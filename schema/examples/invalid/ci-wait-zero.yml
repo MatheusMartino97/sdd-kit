@@ -1,0 +1,6 @@
+# ci.wait_minutes must be >= 1.
+version: 1
+tracker: none
+code_host: github
+gate: ["make test"]
+ci: {wait_minutes: 0}

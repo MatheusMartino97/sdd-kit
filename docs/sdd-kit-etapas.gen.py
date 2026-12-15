@@ -24,18 +24,18 @@ def row(n,st,sub,cmd,it,how,dd='',cls='n'):
     return f'<tr><td class="{cls}">{n}</td><td class="st">{st}<small>{sub}</small></td><td class="c">{cmd}</td><td class="sk">{chips(it)}</td><td>{how}{d}</td></tr>'
 U=[('U1','Intake','pedido cru','/sdd-kit:intake',[('C','grilling'),('A','doc')],'Normaliza o pedido: origem, quem pediu, o que pediu, o que se sabe.'),
 ('U2','Triagem','tipo e escala','/sdd-kit:intake',[('A','search_cards'),('A','search_docs'),('D','ddd-glossary')],'Tipo, escala e duplicados. Bug e melhoria viram card direto. Usuário confirma com um clique.','encaixa no contexto (domain ≠ off)'),
-('U3','Discovery','problema','/sdd-kit:discover',[('C','user-interview'),('C','research-synthesis'),('I?','last30days'),('D','ddd-eventstorming')],'Quem sofre, evidência (≥ 3 fontes independentes), por que agora, restrições.','EventStorming (domain: full)'),
+('U3','Discovery','problema','/sdd-kit:discover',[('C','user-interview'),('C','research-synthesis'),('I?','last30days'),('D','ddd-eventstorming')],'Quem sofre, evidência proporcional à escala, por que agora, restrições.','EventStorming (domain: full)'),
 ('U4','Definição','PRD','/sdd-kit:shape',[('C','prd-writing'),('C','to-spec (modelo)'),('I?','marketing-psychology'),('D','ddd-strategic')],'PRD: apetite, solução, P0 ≤ 5, métrica e contramétrica, riscos. Posicionamento só em produto novo.','subdomínios, canvas, mapa (full); grava no repo só depois do go'),
 ('U5','Decisão','go, parked, killed','/sdd-kit:decide',[('K','prd-critic')],'Crítico independente ataca o PRD; o usuário decide com motivo.'),
-('U6','Quebra','cards ready','/sdd-kit:breakdown',[('C','to-tickets'),('B','plan-issue'),('A','create_card'),('A','link')],'Projeto → marcos → cards; feature → cards. Ligados ao doc nos dois lados.','corta nas fronteiras de contexto'),
+('U6','Quebra','cards ready','/sdd-kit:breakdown',[('C','to-tickets'),('K','goldfish breakdown'),('A','create_card'),('A','link')],'Projeto → marcos → cards; feature → cards. Ligados ao doc nos dois lados.','corta nas fronteiras de contexto'),
 ('U7','Resultado','após released','/sdd-kit:outcome',[('A','doc + card')],'A métrica mexeu? Valor informado à mão na v1. Se não, o usuário decide voltar a U3.')]
-D=[('2','Grooming','captured → ready','/sdd-kit:groom',[('C','grilling'),('B','plan-issue'),('D','ddd-glossary')],'Critérios testáveis, fora de escopo, dependências, trilha proposta.','termos do card contra o glossário'),
+D=[('2','Grooming','captured → ready','/sdd-kit:groom',[('C','grilling'),('K','ready-check + goldfish card'),('D','ddd-glossary')],'Card no template único: critérios com prova, done_when, decisões. Sai ready.','termos do card contra o glossário'),
 ('3','Planning','cadência','/sdd-kit:plan-cycle',[('A','list_cycle'),('A','assign')],'O que entra no ciclo, a ordem e o dono do card.'),
 ('3.1','Semana','cadência','/sdd-kit:week',[('I','frontend-design'),('I','hallmark'),('A','agenda'),('A','página')],'Distribui por dia nas horas livres, deixando 20% sem alocação.'),
-('4','Desenho','standard, architecture','/sdd-kit:design',[('B','engineering-rfcs'),('B','hla'),('D','ddd-aggregate')],'standard: plano curto. architecture: RFC + ADR com revisão de desenho.','agregados, só trabalho no core'),
-('5','Execução','dono da branch','/sdd-kit:build',[('B','deliver-issue'),('C','ponytail'),('C','tdd'),('B','root-cause + systematic-debugging'),('I','astryx (Meta)')],'Menor diff que resolve por inteiro (ponytail). Teste que falha primeiro, commits pequenos, gate verde. Com tela: astryx, frontend-design, hallmark.'),
+('4','Desenho','standard, architecture','/sdd-kit:design',[('K','plan-check + goldfish plan'),('B','engineering-rfcs'),('D','ddd-aggregate')],'standard: plano curto aprovado de manhã, card vira planned. architecture: RFC + ADR com goldfish rfc.','agregados, só trabalho no core'),
+('5','Execução','dono da branch','/sdd-kit:build',[('A','run-state + hooks'),('C','ponytail'),('C','tdd'),('B','root-cause + systematic-debugging'),('I','astryx (Meta)')],'Menor diff que resolve por inteiro (ponytail). Teste que falha primeiro, commits pequenos, gate verde. Com tela: astryx, frontend-design, hallmark.'),
 ('5→6','Antes do PR','dentro do build','/sdd-kit:build',[('C','verification-before-completion'),('N','/simplify'),('N','/security-review')],'Não diz "pronto" sem rodar o gate. Simplifica o diff e revisa segurança.'),
-('6','PR','repete a cada push','/sdd-kit:pr',[('K','regras de texto'),('B','deliver-issue'),('A','open_pr')],'Critério → evidência; "Como foi verificado" cita o SHA do head.'),
+('6','PR','repete a cada push','/sdd-kit:pr',[('K','regras de texto'),('A','open_pr (rascunho)')],'Critério → evidência; "Como foi verificado" cita o SHA do head.'),
 ('7','Review','independente, só leitura','/sdd-kit:review',[('B','pr-review'),('C','silent-failure-hunter'),('C','pr-test-analyzer')],'Achados validados por revisor independente; escalação ao usuário.','nome fora do glossário, contexto cruzado sem ACL'),
 ('8','QA','has_ui: true','/sdd-kit:qa',[('B','qa'),('I?','agent-browser')],'Fluxos novos e de regressão; vídeo e relatório como evidência.'),
 ('9a','Entrega','teste','/sdd-kit:ship',[('A','merge'),('A','deploy'),('A','health · version')],'Usuário aprova o merge (sdd-kit:approved &lt;sha&gt;), deploy no ambiente de teste.'),
@@ -56,7 +56,7 @@ html=f'''<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><style>{c
 <div class="legend">{''.join(f'<span><i style="background:{c}"></i>{t}</span>' for c,t in leg)}<span>tracejado = opcional</span></div>
 <div class="sect">Upstream<span>pedido → card · estados do doc: intake, triaged, discovering, shaped, go, parked, killed, broken_down</span></div>
 <table>{th}{''.join(row(*u) for u in U)}</table>
-<div class="sect">Downstream<span>card → produção · estados do card: captured, ready, in_cycle, in_progress, in_review, in_qa, delivered, accepted, released</span></div>
+<div class="sect">Downstream<span>card → produção · estados do card: captured, ready, in_cycle, planned, in_progress, in_review, in_qa, delivered, accepted, released; blocked com motivo</span></div>
 <table>{th}{''.join(row(*d,cls='n n2') if len(d)==7 else row(*d,'',cls='n n2') for d in D)}</table>
 <p class="foot">Todas as skills de terceiros foram lidas na fonte, ou entram só depois de lidas. Fora da v1: unslop, teach e 21st (licença a verificar); loop-engineering, HyperFrames e hairline (depois do passo 10). Modelos do ddd-crew ficam em templates/ddd/ (CC-BY-SA); arquivos Apache mantêm a Apache; o resto é MIT. O DDD vem desligado por padrão.</p>
 </div></body></html>'''

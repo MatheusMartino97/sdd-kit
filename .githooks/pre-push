@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Refuses the push when gitleaks finds a secret or personal data in the commits being pushed.
+# Only the pushed commit range is scanned: ignored local files (eval output, logs) never leave the machine.
 # Enable once per clone: git config core.hooksPath .githooks
 set -euo pipefail
 want="8.30.1"
@@ -18,4 +19,3 @@ while read -r _lref lsha _rref rsha; do
   if [ "$rsha" = "$zero" ]; then range="$lsha"; else range="$rsha..$lsha"; fi
   gitleaks git --no-banner --redact --config .gitleaks.toml --log-opts="$range" .
 done
-gitleaks dir --no-banner --redact --config .gitleaks.toml .

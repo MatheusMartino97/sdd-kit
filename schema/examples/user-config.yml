@@ -3,3 +3,9 @@ version: 1
 confirm: risky
 quality:
   page: 00000000-0000-0000-0000-000000000000
+autonomy: unattended
+merge_authorizations:
+  - repo: github.com/example/app
+    target: dev
+    granted: "2026-12-15"
+    words: "pode mergear na dev sozinho quando o CI passar"
