@@ -56,12 +56,17 @@ jobs:
           for f in schema/examples/invalid/*.yml; do
             if uvx check-jsonschema==0.40.0 --schemafile schema/sdd-kit.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
           done
-          for f in schema/examples/invalid/run-*.json; do
-            if uvx check-jsonschema==0.40.0 --schemafile schema/run.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
-          done
-          for f in schema/examples/invalid/user-config-*.yml; do
-            if uvx check-jsonschema==0.40.0 --schemafile schema/user-config.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
-          done
+          rejects() {
+            schema=$1; shift
+            [ $# -gt 0 ] || { echo "::error::no invalid examples for $schema"; exit 1; }
+            for f; do
+              if out=$(uvx check-jsonschema==0.40.0 --schemafile "$schema" "$f" 2>&1); then echo "::error::$f should be rejected"; exit 1; fi
+              grep -qi "validation errors" <<<"$out" || { echo "::error::$f: check failed for another reason: $out"; exit 1; }
+            done
+          }
+          shopt -s nullglob
+          rejects schema/run.schema.json schema/examples/invalid/run-*.json
+          rejects schema/user-config.schema.json schema/examples/invalid/user-config-*.yml
   tests:
     runs-on: ubuntu-24.04
     steps:

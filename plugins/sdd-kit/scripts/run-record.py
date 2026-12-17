@@ -24,7 +24,26 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import calibration  # noqa: E402
 from calibration import events_from_comments, merge_jsonl, ts, ts_key  # noqa: E402
+
+
+def keep_unknown_inputs(clean):
+    """calibration counts a non-integer outcome value as 0; for owner_inputs 0 is the target, so a value
+    that is not a non-negative integer becomes null here and the agent counts the inputs (flow 4b step 2)."""
+    def wrapped(o, where):
+        out = clean(o, where)
+        if isinstance(o, dict) and "owner_inputs" in o:
+            try:
+                ok = int(o["owner_inputs"]) >= 0
+            except (TypeError, ValueError):
+                ok = False
+            if not ok:
+                print(f"run-record: {where}: owner_inputs {o['owner_inputs']!r} is not a count; left null",
+                      file=sys.stderr)
+                out["owner_inputs"] = None
+        return out
+    return wrapped
 
 # Stages each track runs up to its record point (reference/tracks.md; tests/run-record.sh checks the
 # names against it); qa only applies when the UI changed,
@@ -79,6 +98,7 @@ def derive(args):
         fail("derive takes the comments of exactly one card")
     green = aware(args.ci_green_at, "--ci-green-at") if args.ci_green_at else None
     stats = {"skipped_malformed": 0}
+    calibration.clean_outcome = keep_unknown_inputs(calibration.clean_outcome)
     events = events_from_comments(cards, stats)
     if args.jsonl:
         try:
@@ -92,6 +112,8 @@ def derive(args):
               "event to merge into)", file=sys.stderr)
     if not timed:
         fail(f"no usable sdd-kit event in the {len(cards[0].get('comments') or [])} comment(s) read; nothing derived")
+    if any(ts(e["ts"]).tzinfo is None for e in timed):
+        fail("an event created_at has no timezone; derive needs ISO times with an offset")
     events = sorted(timed, key=lambda e: ts_key(e["ts"]))
     classified = [e for e in events if e["confirmed"] != "none"]
     # The run starts at classification: upstream events (intake, plan-cycle) before it are not this run's.
@@ -110,17 +132,17 @@ def derive(args):
         if first_pr is not None and first_pr < start:
             start = first_pr
         end = green
-        if end is None:
-            end = next((ts(e["ts"]) for e in events if e["cmd"] == "pr"), None)
+        if end is None and args.no_ci:
+            end = first_pr
             if end is not None:
-                print("run-record: no --ci-green-at; hours end at the first pr event", file=sys.stderr)
+                print("run-record: --no-ci; hours end at the first pr event", file=sys.stderr)
         if end is not None and end < start:
             print(f"run-record: end {end.isoformat()} is before start {start.isoformat()}; hours left null",
                   file=sys.stderr)
         elif end is not None:
             hours = round((end - start).total_seconds() / 3600, 2)
         else:
-            print("run-record: no pr event and no --ci-green-at; hours left null", file=sys.stderr)
+            print("run-record: no --ci-green-at (or --no-ci with no pr event); hours left null", file=sys.stderr)
     reviews = [e for e in events if e["cmd"] == "review"]
     inputs = reviews[-1].get("outcome", {}).get("owner_inputs") if reviews else None
     out = {"track": args.track, "skills_used": used, "skills_skipped": skipped,
@@ -167,6 +189,7 @@ def append(args):
         if isinstance(line.get(key), str) and denylisted(line[key], args.denylist):
             refuse(f"{key} holds a denylisted term; write it without client or project names")
     runs = args.dir / "runs.jsonl"
+    existing = ""
     if runs.exists():
         try:
             existing = runs.read_text()
@@ -199,8 +222,9 @@ def append(args):
         refuse(f"stops has {len(line['stops'])} entries but owner_inputs_after_approval is "
                f"{line['owner_inputs_after_approval']}: one stop per owner input")
     args.dir.mkdir(parents=True, exist_ok=True)
+    lead = "\n" if runs.exists() and existing and not existing.endswith("\n") else ""
     with runs.open("a") as f:
-        f.write(json.dumps(line, ensure_ascii=False) + "\n")
+        f.write(lead + json.dumps(line, ensure_ascii=False) + "\n")
     print(f"run-record: {line['run_id']} appended to {runs}")
 
 
@@ -218,6 +242,7 @@ def main():
     d.add_argument("--track", required=True, choices=sorted(STAGES))
     d.add_argument("--jsonl")
     d.add_argument("--ci-green-at")
+    d.add_argument("--no-ci", action="store_true", help="the project has no CI: hours end at the first pr event")
     a = sub.add_parser("append")
     a.add_argument("line")
     a.add_argument("--dir", type=Path, default=default_dir())

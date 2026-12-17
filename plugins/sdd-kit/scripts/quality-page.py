@@ -64,6 +64,10 @@ th{color:var(--mute);font-weight:600}td.n{text-align:end}
 """
 
 
+REQUIRED = ("run_id", "date", "title", "track", "owner_inputs_after_approval", "stops", "spec_rounds",
+            "review_findings_per_commit", "skills_used", "skills_skipped", "hours_to_draft_pr_green_ci")
+
+
 def load(path):
     runs = []
     if not Path(path).is_file():
@@ -86,6 +90,13 @@ def load(path):
             if not isinstance(r.get("owner_inputs_after_approval"), int):
                 print(f"quality-page: line {n} ({r.get('run_id')}) has no owner_inputs_after_approval; "
                       "shown as — and left out of the figures", file=sys.stderr)
+            missing = [k for k in REQUIRED if k not in r]
+            if missing:
+                print(f"quality-page: line {n} ({r.get('run_id')}) lacks {', '.join(missing)}; shown as —",
+                      file=sys.stderr)
+            if any(isinstance(s, dict) and "cause" not in s for s in r.get("stops") or []):
+                print(f"quality-page: line {n} ({r.get('run_id')}) has a stop without cause; counted as other",
+                      file=sys.stderr)
             if not isinstance(r.get("spec_rounds"), int):
                 print(f"quality-page: line {n} ({r.get('run_id')}) has no spec_rounds; left out of its median",
                       file=sys.stderr)

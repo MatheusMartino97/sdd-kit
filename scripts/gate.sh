@@ -7,12 +7,18 @@ diff -r schema/ plugins/sdd-kit/schema/ -x examples
 cj --schemafile schema/sdd-kit.schema.json schema/examples/sdd-kit.yml schema/examples/sdd-kit-pr-only.yml .sdd-kit.yml
 cj --schemafile schema/user-config.schema.json schema/examples/user-config.yml
 cj --schemafile schema/run.schema.json schema/examples/run.json
-for f in schema/examples/invalid/run-*.json; do
-  if cj --schemafile schema/run.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
-done
-for f in schema/examples/invalid/user-config-*.yml; do
-  if cj --schemafile schema/user-config.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
-done
+rejects() { # rejects <schema> <files...>: each file must fail with validation errors, and there must be files
+  local schema=$1 f out; shift
+  [ $# -gt 0 ] || { echo "gate: no invalid examples for $schema" >&2; exit 1; }
+  for f; do
+    if out=$(cj --schemafile "$schema" "$f" 2>&1); then echo "gate: $f should be rejected" >&2; exit 1; fi
+    grep -qi "validation errors" <<<"$out" || { echo "gate: $f: check failed for another reason: $out" >&2; exit 1; }
+  done
+}
+shopt -s nullglob
+rejects schema/run.schema.json schema/examples/invalid/run-*.json
+rejects schema/user-config.schema.json schema/examples/invalid/user-config-*.yml
+shopt -u nullglob
 for f in schema/examples/invalid/*.yml; do
   if cj --schemafile schema/sdd-kit.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
 done
