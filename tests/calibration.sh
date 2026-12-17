@@ -164,6 +164,19 @@ cat > "$tmp/own.json" <<JSON
  {"card":"j5","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"l1","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev pr in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T10:00:05Z"}]},
+ {"card":"p1","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev build in_progress standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"r1","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev ship released standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"j6","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
  {"card":"m1","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: 2}')","created_at":"2026-12-14T09:00:00Z"},
@@ -181,14 +194,16 @@ cat > "$tmp/own.jsonl" <<'JSONL'
 {"card":"j2","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":true}}
 {"card":"j3","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":-1}}
 {"card":"j5","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":"unknown"}}
+{"card":"l1","ts":"2026-12-14T10:00:00Z","outcome":{"owner_inputs":0}}
+{"card":"j6","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":10000000000}}
 {"card":"j4","ts":"2026-12-14T09:00:01Z","outcome":{"review_blocker":-1,"rework":1.5,"owner_inputs":2.0}}
 JSONL
 out="$(python3 "$cal" "$tmp/own.json" --jsonl "$tmp/own.jsonl" 2>"$tmp/own.err")" || fail "owner_inputs case crashed: $(cat "$tmp/own.err")"
 check owner_inputs '
 assert d["owner_inputs_by_track"]=={"standard":6,"fix":8}, d
-assert d["median_owner_inputs_by_track"]=={"standard":1,"fix":4}, d
-assert d["owner_inputs_measured_cards"]==7, d
-assert d["owner_inputs_unmeasured_by_track"]=={"standard":11}, d
+assert d["median_owner_inputs_by_track"]=={"standard":0.5,"fix":4}, d
+assert d["owner_inputs_measured_cards"]==8, d
+assert d["owner_inputs_unmeasured_by_track"]=={"standard":13}, d
 assert d["review_blockers_by_track"]=={"standard":1,"fix":0}, d
 assert d["rework"]==0, d
 '
@@ -198,8 +213,12 @@ done
 grep -qF "outcome review_blocker 'x' is not a count, counted as 0" "$tmp/own.err" || fail "bad review_blocker not reported"
 grep -qF "outcome review_blocker -1 is not a count, counted as 0" "$tmp/own.err" || fail "negative review_blocker not reported"
 grep -qF "outcome rework 1.5 is not a count, counted as 0" "$tmp/own.err" || fail "float rework not reported"
-grep -qF "card k1: newest review has owner_inputs unknown, invalid or missing" "$tmp/own.err" || fail "newer review without the key fell back to an older count"
-grep -qF "card u1: newest review has owner_inputs unknown, invalid or missing; card not measured" "$tmp/own.err" || fail "unknown after a count not reported"
+grep -qF "card r1: owner_inputs no review event" "$tmp/own.err" || fail "released standard card without review not reported"
+grep -qF "card p1:" "$tmp/own.err" && fail "card still in build reported as unmeasured"
+grep -qF "card l1:" "$tmp/own.err" && fail "local count merged one event early was lost"
+grep -qF "owner_inputs 10000000000 is not a count" "$tmp/own.err" || fail "huge JSON int accepted as a count"
+grep -qF "card k1: owner_inputs key missing (event review at 2026-12-14T10:00:00Z); card not measured" "$tmp/own.err" || fail "newer review without the key fell back to an older count"
+grep -qF "card u1: owner_inputs unknown or invalid (event review at 2026-12-14T10:00:00Z); card not measured" "$tmp/own.err" || fail "unknown after a count not reported"
 grep -qF "owner_inputs 'unknown'" "$tmp/own.err" && fail "the typed marker unknown was reported as a bad value"
 echo "PASS: calibration owner_inputs"
 

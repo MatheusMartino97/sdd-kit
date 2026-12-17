@@ -35,8 +35,8 @@ def parse_map(line):
 
 
 def to_int(v, where, key, unknown=0):
-    """A count: a non-negative int, or a string of 1 to 9 ASCII digits; anything else is `unknown`."""
-    if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+    """A count: an int from 0 to 999999999, or a string of 1 to 9 ASCII digits; anything else is `unknown`."""
+    if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 999_999_999:  # same bound as COUNT
         return v
     if isinstance(v, str) and COUNT.fullmatch(v.strip()):
         return int(v)
@@ -155,7 +155,7 @@ def summarize(events, stats):
         by_card.setdefault(e["card"], []).append(e)
     cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
-    unmeasured = {}  # track -> cards whose newest review has owner_inputs unknown, invalid or missing (standard)
+    unmeasured = {}  # track -> cards whose newest review has owner_inputs unknown, invalid or missing, or released standard cards with no review
     owner_inputs = {}  # track -> per-card value, only cards with an owner_inputs key (unknown is not zero)
     for card, evs in by_card.items():
         evs.sort(key=lambda e: ts_key(e.get("ts")))
@@ -188,12 +188,18 @@ def summarize(events, stats):
         # in standard, where the full review must write it, a newest review without the key is unknown, never an older count
         keyed = lambda e: "owner_inputs" in (e.get("outcome") or {})
         src = [e for e in evs if keyed(e) or (track == "standard" and e.get("cmd") == "review")]
-        newest = (src[-1].get("outcome") or {}).get("owner_inputs") if src else None
+        # a key-less review right after a keyed non-review event (a local jsonl line merged one event early) keeps that value
+        while len(src) > 1 and not keyed(src[-1]) and keyed(src[-2]) and src[-2].get("cmd") != "review":
+            src.pop()
+        last = src[-1] if src else {}
+        newest = (last.get("outcome") or {}).get("owner_inputs")
+        released = any(e.get("state") == "released" for e in evs)
         if newest is not None:
             owner_inputs.setdefault(track, []).append(newest)
-        elif src:
+        elif src or (track == "standard" and released):
             unmeasured[track] = unmeasured.get(track, 0) + 1
-            warn(f"card {card}: newest review has owner_inputs unknown, invalid or missing; card not measured")
+            cause = "no review event" if not src else "key missing" if not keyed(last) else "unknown or invalid"
+            warn(f"card {card}: owner_inputs {cause} (event {last.get('cmd', 'jsonl')} at {last.get('ts')}); card not measured")
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
