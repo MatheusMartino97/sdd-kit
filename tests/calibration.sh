@@ -149,24 +149,40 @@ cat > "$tmp/own.json" <<JSON
  {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
  {"card":"j3","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
- {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]}]
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"j4","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"u1","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: 1}')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: unknown}')","created_at":"2026-12-14T10:00:00Z"}]},
+ {"card":"f1","comments":[
+ {"body":"$(ev flow captured fix fix fix '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review fix fix fix '\noutcome: {owner_inputs: 7}')","created_at":"2026-12-14T09:00:00Z"}]}]
 JSON
 cat > "$tmp/own.jsonl" <<'JSONL'
 {"card":"j1","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":0}}
 {"card":"j2","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":true}}
 {"card":"j3","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":-1}}
+{"card":"j4","ts":"2026-12-14T09:00:01Z","outcome":{"review_blocker":-1,"rework":1.5,"owner_inputs":2.0}}
 JSONL
 out="$(python3 "$cal" "$tmp/own.json" --jsonl "$tmp/own.jsonl" 2>"$tmp/own.err")" || fail "owner_inputs case crashed: $(cat "$tmp/own.err")"
 check owner_inputs '
-assert d["owner_inputs_by_track"]=={"standard":4}, d
-assert d["median_owner_inputs_by_track"]=={"standard":0.5}, d
-assert d["owner_inputs_measured_cards"]==4, d
-assert d["review_blockers_by_track"]=={"standard":1}, d
+assert d["owner_inputs_by_track"]=={"standard":4,"fix":7}, d
+assert d["median_owner_inputs_by_track"]=={"standard":0.5,"fix":7}, d
+assert d["owner_inputs_measured_cards"]==5, d
+assert d["review_blockers_by_track"]=={"standard":1,"fix":0}, d
+assert d["rework"]==0, d
 '
-for bad in "'<n>'" "'1111111111" "'-1'" "'٣'" "True" "-1 is"; do
+for bad in "'<n>'" "'1111111111" "'-1'" "'٣'" "True" "-1 is" "2.0 is"; do
   grep -qF -- "owner_inputs $bad" "$tmp/own.err" || fail "owner_inputs $bad not reported: $(cat "$tmp/own.err")"
 done
 grep -qF "outcome review_blocker 'x' is not a count, counted as 0" "$tmp/own.err" || fail "bad review_blocker not reported"
+grep -qF "outcome review_blocker -1 is not a count, counted as 0" "$tmp/own.err" || fail "negative review_blocker not reported"
+grep -qF "outcome rework 1.5 is not a count, counted as 0" "$tmp/own.err" || fail "float rework not reported"
+grep -qF "card u1: newest owner_inputs is unknown; card not measured" "$tmp/own.err" || fail "unknown after a count not reported"
+grep -qF "owner_inputs 'unknown'" "$tmp/own.err" && fail "the typed marker unknown was reported as a bad value"
 echo "PASS: calibration owner_inputs"
 
 # 6. Bad arguments: usage on stderr, exit 2.

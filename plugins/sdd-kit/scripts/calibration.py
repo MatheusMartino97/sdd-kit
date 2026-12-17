@@ -40,7 +40,8 @@ def to_int(v, where, key, unknown=0):
         return v
     if isinstance(v, str) and COUNT.fullmatch(v.strip()):
         return int(v)
-    warn(f"{where}: outcome {key} {v!r} is not a count, " + ("card not measured" if unknown is None else f"counted as {unknown}"))
+    if not (key == "owner_inputs" and v == "unknown"):  # `unknown` is the review's typed marker
+        warn(f"{where}: outcome {key} {v!r} is not a count, " + ("value unknown" if unknown is None else f"counted as {unknown}"))
     return unknown
 
 
@@ -185,6 +186,8 @@ def summarize(events, stats):
         measured = [e["outcome"]["owner_inputs"] for e in evs if "owner_inputs" in (e.get("outcome") or {})]
         if measured and measured[-1] is not None:
             owner_inputs.setdefault(track, []).append(measured[-1])  # cumulative since plan approval: newest wins
+        elif measured:
+            warn(f"card {card}: newest owner_inputs is unknown; card not measured")
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
