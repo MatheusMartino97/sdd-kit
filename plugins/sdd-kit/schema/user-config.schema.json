@@ -32,7 +32,7 @@
     "lessons_copy": {"type": ["string", "null"]},
     "quality": {
       "type": "object",
-      "description": "Turns on the run record and the quality page (flow, Registro da rodada). Absent = nothing is recorded.",
+      "description": "Turns on the run record and the quality page (flow, section 4b, run record). Absent = nothing is recorded.",
       "additionalProperties": false,
       "properties": {
         "page": {"type": "string", "description": "Slug of the private claude.ai artifact; written by the first publish."}

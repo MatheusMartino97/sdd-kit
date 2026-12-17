@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record one sdd-kit run in the runs file (flow, "Registro da rodada").
+"""Record one sdd-kit run in the runs file (flow, section 4b "Run record").
 
 Usage:
   run-record.py derive COMMENTS_JSON --track TRACK [--jsonl LOCAL_JSONL] [--ci-green-at ISO]

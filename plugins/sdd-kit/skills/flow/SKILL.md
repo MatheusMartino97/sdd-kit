@@ -51,7 +51,7 @@ Invoke each stage skill in order; stop at every user decision a stage defines.
 
 Between stages: re-read `pr_status` and the newest event. CI red, or a blocking finding the user accepts -> `set_state(in_progress)`, event, back to build. Check the alarms of tracks.md after every build.
 
-## 4b. Registro da rodada (quality page)
+## 4b. Run record (quality page)
 
 Only when the user config has a `quality` key (absent: skip, say nothing). Record point: `standard` and `fix` when `sdd-kit:review` ends with `pronto para aprovação`; `trivial` when `sdd-kit:pr` ends. Once per card; never for `investigation` or `incident`. The line format is `<plugin root>/schema/run.schema.json`; what each field counts is in its descriptions.
 

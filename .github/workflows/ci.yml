@@ -50,10 +50,14 @@ jobs:
           uvx check-jsonschema==0.40.0 --schemafile schema/sdd-kit.schema.json schema/examples/sdd-kit.yml
           uvx check-jsonschema==0.40.0 --schemafile schema/user-config.schema.json schema/examples/user-config.yml
           uvx check-jsonschema==0.40.0 --schemafile schema/sdd-kit.schema.json schema/examples/sdd-kit-pr-only.yml .sdd-kit.yml
+          uvx check-jsonschema==0.40.0 --schemafile schema/run.schema.json schema/examples/run.json
       - name: Invalid examples fail
         run: |
           for f in schema/examples/invalid/*.yml; do
             if uvx check-jsonschema==0.40.0 --schemafile schema/sdd-kit.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
+          done
+          for f in schema/examples/invalid/run-*.json; do
+            if uvx check-jsonschema==0.40.0 --schemafile schema/run.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
           done
   tests:
     runs-on: ubuntu-24.04
@@ -64,6 +68,9 @@ jobs:
       - run: bash tests/domain-lint.sh
       - run: bash tests/project-config.sh
       - run: bash tests/kit-structure.sh
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: bash tests/run-record.sh
+      - run: bash tests/quality-page.sh
       - name: Domain lint of the kit's own glossary
         run: python3 scripts/sdd-kit-domain-lint.py docs/domain --level glossary --require-terms
       - name: Product copy of the lint equals the plugin copy

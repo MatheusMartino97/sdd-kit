@@ -35,6 +35,26 @@ has "bar height of the top run" "height:100.0%"
 has "median hours figure" "<b>2.5</b>horas"
 echo "PASS: quality-page with runs"
 
+# 1b. Stops split by cause: avoidable in the spec on one row, not avoidable on another.
+python3 - "$root/schema/examples/run.json" > "$tmp/split.jsonl" <<'PY'
+import json, sys
+a = json.load(open(sys.argv[1]))
+print(json.dumps(dict(a, owner_inputs_after_approval=2, stops=[
+    {"cause": "fact_not_checked", "avoidable_in_spec": True},
+    {"cause": "authorization", "avoidable_in_spec": False}])))
+PY
+python3 "$qp" "$tmp/split.jsonl" -o "$tmp/split.html"
+python3 - "$tmp/split.html" <<'PY' || fail "stops split: avoidable and not avoidable on the wrong rows"
+import re, sys
+h = open(sys.argv[1]).read()
+row = lambda label: re.search(r'<div class="row"><span>' + label + r'</span>(.*?)</div><span>', h).group(1)
+fact, auth = row("fato do código não conferido"), row("autorização")
+assert 'class="a"' in fact and 'title="evitável na spec: 1"' in fact and 'class="n"' not in fact, fact
+assert 'class="n"' in auth and 'title="não evitável: 1"' in auth and 'class="a"' not in auth, auth
+assert "<b>1 de 2</b>paradas evitáveis na spec" in h
+PY
+echo "PASS: quality-page stops split (avoidable or not)"
+
 # 2. A missing file is an error (a wrong path must not republish an empty page); an empty one says so.
 set +e; python3 "$qp" "$tmp/none.jsonl" -o "$tmp/none.html" 2>/dev/null; rc=$?; set -e
 [ "$rc" = 1 ] || fail "missing runs file: exit $rc, want 1"

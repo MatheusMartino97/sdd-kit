@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the sdd-kit quality page from the runs file (flow, "Registro da rodada").
+"""Render the sdd-kit quality page from the runs file (flow, section 4b "Run record").
 
 Usage: quality-page.py RUNS_JSONL [-o OUT_HTML]
 
