@@ -103,5 +103,28 @@ grep -qF "A page without marks declares nothing" plugins/sdd-kit/adapters/artifa
 for f in plugins/sdd-kit/scripts/run-record.py plugins/sdd-kit/scripts/quality-page.py; do [ -f "$f" ] || gaps="$gaps $f"; done
 if [ -z "$gaps" ]; then echo "PASS: kit-structure run record (flow 4b)"
 else bad "run record missing in flow or scripts:$gaps"; fi
+# ---- 9. spec rules (first real round): the short plan carries the fact audit, the results table,
+#         the principles and the autonomy contract; build reviews each commit and runs the gate once
+d=plugins/sdd-kit/skills/design/SKILL.md; b=plugins/sdd-kit/skills/build/SKILL.md; r=plugins/sdd-kit/skills/review/SKILL.md
+pr=plugins/sdd-kit/reference/default-principles.md
+gaps=""
+for sec in "## Fatos conferidos" "## Resultados das escritas" "## Princípios" "## Contrato de autonomia"; do
+  grep -qF "$sec" "$d" || gaps="$gaps design:'$sec'"
+done
+for w in '"always"' '"never"' '"only"' '"the last call"' '"when it runs"' '"sempre"' '"nunca"' '"só"' '"a última chamada"' '"quando executa"'; do
+  grep -qF "$w" "$d" || gaps="$gaps design:$w"
+done
+for col in "Resultado" "Conta como feito" "Marcador tipado" "Quem mais lê"; do
+  grep -qF "| $col |" "$d" || gaps="$gaps design:column'$col'"
+done
+grep -qF "is not shown for approval" "$d" || gaps="$gaps design:refusal"
+[ -f "$pr" ] || gaps="$gaps $pr:missing"
+for f in "$d" "$b" "$r"; do grep -qF "reference/default-principles.md" "$f" || gaps="$gaps $f:principles"; done
+grep -qF "Contrato de autonomia" "$b" || gaps="$gaps build:contract"
+grep -qF "You review one commit of an sdd-kit build" "$b" || gaps="$gaps build:per-commit-review"
+grep -qF "Once, after the last step (not per commit)" "$b" || gaps="$gaps build:gate-once"
+grep -qF "owner_inputs" "$r" || gaps="$gaps review:owner_inputs"
+if [ -z "$gaps" ]; then echo "PASS: kit-structure spec rules (plan sections, principles, autonomy, per-commit review)"
+else bad "spec rules gaps:$gaps"; fi
 
 [ "$errors" = 0 ] || { echo "kit-structure: $errors check(s) failed"; exit 1; }

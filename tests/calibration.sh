@@ -110,6 +110,26 @@ assert d["rework"]==1, d
 grep -q 'jsonl line 3: missing card' "$tmp/loc.err" || fail "bad jsonl line not reported: $(cat "$tmp/loc.err")"
 echo "PASS: calibration comments + jsonl"
 
+# 5b. owner_inputs: summed per track, median only over measured cards, unmeasured card not read as zero.
+cat > "$tmp/own.json" <<JSON
+[{"card":"o1","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0, owner_inputs: 3}')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"o2","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0, owner_inputs: 1}')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"o3","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0}')","created_at":"2026-12-14T09:00:00Z"}]}]
+JSON
+out="$(python3 "$cal" "$tmp/own.json")"
+check owner_inputs '
+assert d["owner_inputs_by_track"]=={"standard":4}, d
+assert d["median_owner_inputs_by_track"]=={"standard":2}, d
+assert d["owner_inputs_measured_cards"]==2, d
+'
+echo "PASS: calibration owner_inputs"
+
 # 6. Bad arguments: usage on stderr, exit 2.
 for args in "--bogus" "$tmp/in.json $tmp/pre.json" "--jsonl"; do
   rc=0; python3 "$cal" $args >/dev/null 2>"$tmp/args.err" || rc=$?
