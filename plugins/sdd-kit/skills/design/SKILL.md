@@ -39,7 +39,7 @@ In the output language, exactly these sections:
 |---|---|---|---|---|
 | <escrita> | <um resultado do domínio> | sim / não | <marcador> | <leitor> |
 ## Princípios
-- Padrão (`reference/default-principles.md`)<, exceto: ...>
+- Padrão do kit (`<plugin root>/reference/default-principles.md`)<, exceto: ...>
 ## Contrato de autonomia
 - Sozinho: <o que o agente faz sem perguntar>
 - Para e pergunta: <condições de parada>
