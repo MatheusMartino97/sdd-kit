@@ -110,24 +110,30 @@ assert d["rework"]==1, d
 grep -q 'jsonl line 3: missing card' "$tmp/loc.err" || fail "bad jsonl line not reported: $(cat "$tmp/loc.err")"
 echo "PASS: calibration comments + jsonl"
 
-# 5b. owner_inputs: summed per track, median only over measured cards, unmeasured card not read as zero.
+# 5b. owner_inputs: newest review event per card (cumulative), summed per track, median only over
+#     measured cards; a card without the key or with a non-integer value is not read as zero.
 cat > "$tmp/own.json" <<JSON
 [{"card":"o1","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0, owner_inputs: 3}')","created_at":"2026-12-14T09:00:00Z"}]},
  {"card":"o2","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
- {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0, owner_inputs: 1}')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 1, owner_inputs: 1}')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0, owner_inputs: 1}')","created_at":"2026-12-14T10:00:00Z"}]},
  {"card":"o3","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
- {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0}')","created_at":"2026-12-14T09:00:00Z"}]}]
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0}')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"o4","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: <n>}')","created_at":"2026-12-14T09:00:00Z"}]}]
 JSON
-out="$(python3 "$cal" "$tmp/own.json")"
+out="$(python3 "$cal" "$tmp/own.json" 2>"$tmp/own.err")"
 check owner_inputs '
 assert d["owner_inputs_by_track"]=={"standard":4}, d
 assert d["median_owner_inputs_by_track"]=={"standard":2}, d
 assert d["owner_inputs_measured_cards"]==2, d
 '
+grep -q "owner_inputs '<n>' is not an integer" "$tmp/own.err" || fail "bad owner_inputs not reported: $(cat "$tmp/own.err")"
 echo "PASS: calibration owner_inputs"
 
 # 6. Bad arguments: usage on stderr, exit 2.

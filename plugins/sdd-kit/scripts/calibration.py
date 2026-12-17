@@ -45,7 +45,13 @@ def clean_outcome(o, where):
     if not isinstance(o, dict):
         warn(f"{where}: outcome is not a mapping, ignored")
         return {}
-    return {k: to_int(v, where) for k, v in o.items()}
+    out = {}
+    for k, v in o.items():
+        if k == "owner_inputs" and not str(v).strip().isdigit():
+            warn(f"{where}: owner_inputs {v!r} is not an integer; card not measured")
+            continue  # unknown is not zero: the goal of this metric is 0
+        out[k] = to_int(v, where)
+    return out
 
 
 def events_from_comments(cards, stats):
@@ -150,7 +156,7 @@ def summarize(events, stats):
         by_card.setdefault(e["card"], []).append(e)
     cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
-    owner_inputs = {}  # track -> per-card totals, only cards with an owner_inputs key (unknown is not zero)
+    owner_inputs = {}  # track -> per-card value, only cards with an owner_inputs key (unknown is not zero)
     for card, evs in by_card.items():
         evs.sort(key=lambda e: ts_key(e.get("ts")))
         ci = next((i for i, e in enumerate(evs) if e.get("confirmed", "none") != "none"), None)
@@ -180,7 +186,7 @@ def summarize(events, stats):
         mid_work += moved
         measured = [e["outcome"]["owner_inputs"] for e in evs if "owner_inputs" in (e.get("outcome") or {})]
         if measured:
-            owner_inputs.setdefault(track, []).append(sum(measured))
+            owner_inputs.setdefault(track, []).append(measured[-1])  # cumulative since plan approval: newest wins
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
