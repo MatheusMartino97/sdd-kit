@@ -5,21 +5,21 @@
   },
   "metadata": {
     "description": "Spec-driven development lifecycle for Claude Code: intake to release, scaled by track.",
-    "version": "0.3.2"
+    "version": "0.3.3"
   },
   "plugins": [
     {
       "name": "sdd-kit",
       "source": "./plugins/sdd-kit",
       "description": "Lifecycle stages and flow tools: /sdd-kit:flow routes a card through its track.",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "license": "MIT"
     },
     {
       "name": "sdd-kit-design",
       "source": "./plugins/sdd-kit-design",
       "description": "Interface tools for sdd-kit: the weekly plan page and UI build guidance for projects with has_ui.",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "license": "MIT"
     }
   ]

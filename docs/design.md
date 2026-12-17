@@ -518,7 +518,8 @@ deploy:
 ### 11.2 Config do usuário
 
 - Caminho: `$XDG_CONFIG_HOME/sdd-kit/config.yml` (padrão `~/.config/sdd-kit/config.yml`); na nuvem, o caminho em `SDD_KIT_CONFIG` ou nenhum (padrões valem). Schema `schema/user-config.schema.json`.
-- Campos: `version`, `confirm` (`always` | `risky`, padrão `always`), `ideas` (`doc_tool`, `location`), `week` (`calendar`, `page`, `work_hours`, `show_event_titles`, `allowed_projects`), `lessons_copy` (caminho ou nada).
+- Campos: `version`, `confirm` (`always` | `risky`, padrão `always`), `ideas` (`doc_tool`, `location`), `week` (`calendar`, `page`, `work_hours`, `show_event_titles`, `allowed_projects`), `lessons_copy` (caminho ou nada), `quality` (`page`; desde a 0.3.3).
+- Registro da rodada (0.3.3): com a chave `quality`, o `flow` grava uma linha por card em `$XDG_CONFIG_HOME/sdd-kit/metrics/runs.jsonl` (esquema `schema/run.schema.json`) no fim do `review` (`standard`, `fix`) ou do `pr` (`trivial`), e publica de novo a página privada de qualidade, cujo gráfico principal são os inputs do dono depois da aprovação do plano (meta 0). Nada disso entra no repo.
 - Precedência: campos de política (`tracker`, `states`, `risk_areas`, `gate`, `deploy`, `domain`, `calibration`, `evidence`) só vêm do projeto; preferências vêm do usuário; `confirm: always` no projeto vence o do usuário.
 - Sem repo (intake de ideia pessoal ou produto novo): usa `ideas` da config do usuário; sem ela, pergunta onde guardar.
 

@@ -2,7 +2,7 @@
 
 A Claude Code plugin marketplace for spec-driven development. It covers the whole lifecycle, from a raw request to a released card, and scales the ceremony to each card's size and risk: a typo fix takes the `trivial` track, a contract change takes `architecture`.
 
-Status: 0.3.2, every step of `docs/design.md` section 16 built; what each step still needs from real use is in `docs/real-use.md`. No contract guarantee before 1.0.
+Status: 0.3.3, every step of `docs/design.md` section 16 built; what each step still needs from real use is in `docs/real-use.md`. No contract guarantee before 1.0.
 
 ## Install
 
