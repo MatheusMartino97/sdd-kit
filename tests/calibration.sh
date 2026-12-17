@@ -126,7 +126,10 @@ cat > "$tmp/own.json" <<JSON
  {"card":"o4","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: 2}')","created_at":"2026-12-14T09:00:00Z"},
- {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: <n>}')","created_at":"2026-12-14T10:00:00Z"}]}]
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: <n>}')","created_at":"2026-12-14T10:00:00Z"}]},
+ {"card":"o5","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard "\\noutcome: {owner_inputs: $(printf '1%.0s' $(seq 5000))}")","created_at":"2026-12-14T09:00:00Z"}]}]
 JSON
 out="$(python3 "$cal" "$tmp/own.json" 2>"$tmp/own.err")"
 check owner_inputs '
@@ -135,6 +138,7 @@ assert d["median_owner_inputs_by_track"]=={"standard":2}, d
 assert d["owner_inputs_measured_cards"]==2, d
 '
 grep -q "outcome value '<n>' is not a count, read as None" "$tmp/own.err" || fail "bad owner_inputs not reported: $(cat "$tmp/own.err")"
+grep -q "outcome value .1111111111" "$tmp/own.err" || fail "over-long owner_inputs not reported"
 echo "PASS: calibration owner_inputs"
 
 # 6. Bad arguments: usage on stderr, exit 2.
