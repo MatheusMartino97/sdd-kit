@@ -80,6 +80,7 @@ PY
   python3 "$rr" derive "$tmp/in7.json" --track standard --no-ci 2>"$tmp/err" | python3 -c "import json,sys
 assert json.load(sys.stdin)['owner_inputs_after_approval'] is None" || fail "derive: owner_inputs $v not null"
   grep -q "is not a count" "$tmp/err" || fail "derive: owner_inputs $v not said"
+  grep -q "counted as 0" "$tmp/err" && fail "derive: owner_inputs $v also said 'counted as 0'"
 done
 sed 's/:00Z"/:00"/g' "$tmp/in.json" > "$tmp/naive.json"
 set +e; python3 "$rr" derive "$tmp/naive.json" --track standard --ci-green-at 2026-12-17T14:15:00Z 2>"$tmp/err"; rc=$?; set -e
@@ -189,6 +190,13 @@ mkdir -p "$tmp/nonl"; printf '{"run_id":"old","card":"x"}' > "$tmp/nonl/runs.jso
 python3 "$rr" append "$tmp/l9.json" --dir "$tmp/nonl" --denylist "$deny" >/dev/null 2>&1 || fail "append after a line without newline"
 python3 -c "import json,sys; ls=open(sys.argv[1]).read().splitlines(); assert len(ls)==2 and all(json.loads(l) for l in ls)" "$tmp/nonl/runs.jsonl" \
   || fail "append merged two records on one line"
+# uvx missing, or a denylist that is not text: exit 1, nothing written
+set +e; env PATH="$tmp/nobin" "$(command -v python3)" "$rr" append "$tmp/l9.json" --dir "$tmp/m5" --denylist "$deny" 2>"$tmp/err"; rc=$?; set -e
+[ "$rc" = 1 ] && grep -q "uvx not found" "$tmp/err" || fail "uvx missing: exit $rc, want 1 with the reason"
+printf '\xff\xfe\n' > "$tmp/deny-bin.txt"
+set +e; python3 "$rr" append "$tmp/l9.json" --dir "$tmp/m5" --denylist "$tmp/deny-bin.txt" 2>"$tmp/err"; rc=$?; set -e
+[ "$rc" = 1 ] && grep -q "is not readable" "$tmp/err" || fail "unreadable denylist: exit $rc, want 1 with the reason"
+[ -e "$tmp/m5/runs.jsonl" ] && fail "environment failure wrote runs.jsonl"
 # a runs.jsonl line that is JSON but not an object is corrupt too
 mkdir -p "$tmp/bad2"; printf '[1]\n' > "$tmp/bad2/runs.jsonl"
 set +e; python3 "$rr" append "$tmp/l9.json" --dir "$tmp/bad2" --denylist "$deny" 2>"$tmp/err"; rc=$?; set -e
@@ -212,3 +220,12 @@ for track, last in (("trivial", "pr"), ("fix", "review"), ("standard", "review")
     assert row == m.STAGES[track][1:], (track, row, m.STAGES[track])
 PY
 echo "PASS: run-record stages match tracks.md"
+
+# 5. The schema requires exactly the 11 fields agreed for the run line.
+python3 - "$root/schema/run.schema.json" <<'PY' || fail "run.schema.json required list drifted from the 11 agreed fields"
+import json, sys
+want = {"run_id", "date", "title", "track", "owner_inputs_after_approval", "stops", "spec_rounds",
+        "review_findings_per_commit", "skills_used", "skills_skipped", "hours_to_draft_pr_green_ci"}
+assert set(json.load(open(sys.argv[1]))["required"]) == want
+PY
+echo "PASS: run-record schema requires the 11 fields"

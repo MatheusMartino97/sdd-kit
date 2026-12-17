@@ -94,16 +94,39 @@ def load(path):
             if missing:
                 print(f"quality-page: line {n} ({r.get('run_id')}) lacks {', '.join(missing)}; shown as —",
                       file=sys.stderr)
-            if any(isinstance(s, dict) and "cause" not in s for s in r.get("stops") or []):
-                print(f"quality-page: line {n} ({r.get('run_id')}) has a stop without cause; counted as other",
-                      file=sys.stderr)
             if not isinstance(r.get("spec_rounds"), int):
                 print(f"quality-page: line {n} ({r.get('run_id')}) has no spec_rounds; left out of its median",
                       file=sys.stderr)
-            runs.append(r)
+            runs.append(normalize(r, n))
         else:
             print(f"quality-page: line {n} is not an object; skipped", file=sys.stderr)
     return runs
+
+
+def normalize(r, n):
+    """Coerce what the renderers read, so a hand-edited line is drawn with a note instead of a crash."""
+    bad = []
+    for k in ("run_id", "date", "title", "track"):
+        if k in r and not isinstance(r[k], str):
+            r[k] = "" if r[k] is None else str(r[k])
+    stops = r.get("stops") if isinstance(r.get("stops"), list) else []
+    if any(not isinstance(s, dict) or "cause" not in s for s in stops):
+        bad.append("a stop that is not an object with a cause (dropped, or counted as other)")
+    r["stops"] = [dict(s, cause=s.get("cause") or "other") for s in stops if isinstance(s, dict)]
+    finds = r.get("review_findings_per_commit") if isinstance(r.get("review_findings_per_commit"), list) else []
+    if any(not isinstance(x, int) or isinstance(x, bool) for x in finds):
+        bad.append("a findings value that is not an integer (dropped)")
+    r["review_findings_per_commit"] = [x for x in finds if isinstance(x, int) and not isinstance(x, bool)]
+    h = r.get("hours_to_draft_pr_green_ci")
+    if h is not None and (not isinstance(h, (int, float)) or isinstance(h, bool)):
+        bad.append("hours that are not a number (shown as —)")
+        r["hours_to_draft_pr_green_ci"] = None
+    for k in ("skills_used", "skills_skipped"):
+        v = r.get(k)
+        r[k] = [str(x) for x in v] if isinstance(v, list) else []
+    if bad:
+        print(f"quality-page: line {n} ({r.get('run_id')}) has {'; '.join(bad)}", file=sys.stderr)
+    return r
 
 
 def inputs(r):
@@ -134,7 +157,7 @@ def stops_chart(runs):
     counts = {}
     for r in runs:
         for s in r.get("stops") or []:
-            c = counts.setdefault(s.get("cause", "other"), [0, 0])
+            c = counts.setdefault(s["cause"], [0, 0])
             c[0 if s.get("avoidable_in_spec") else 1] += 1
     if not counts:
         return '<p class="mute">Nenhuma parada registrada.</p>'
@@ -217,7 +240,11 @@ def main():
     a = p.parse_args()
     html = render(load(a.runs))
     if a.out:
-        Path(a.out).write_text(html)
+        try:
+            Path(a.out).write_text(html)
+        except OSError as e:
+            print(f"quality-page: {a.out} could not be written ({e.__class__.__name__})", file=sys.stderr)
+            sys.exit(1)
     else:
         sys.stdout.write(html)
 

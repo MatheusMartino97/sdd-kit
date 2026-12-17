@@ -32,16 +32,16 @@ def keep_unknown_inputs(clean):
     """calibration counts a non-integer outcome value as 0; for owner_inputs 0 is the target, so a value
     that is not a non-negative integer becomes null here and the agent counts the inputs (flow 4b step 2)."""
     def wrapped(o, where):
-        out = clean(o, where)
-        if isinstance(o, dict) and "owner_inputs" in o:
-            try:
-                ok = int(o["owner_inputs"]) >= 0
-            except (TypeError, ValueError):
-                ok = False
-            if not ok:
-                print(f"run-record: {where}: owner_inputs {o['owner_inputs']!r} is not a count; left null",
-                      file=sys.stderr)
-                out["owner_inputs"] = None
+        if not (isinstance(o, dict) and "owner_inputs" in o):
+            return clean(o, where)
+        out = clean({k: v for k, v in o.items() if k != "owner_inputs"}, where)
+        try:
+            out["owner_inputs"] = int(o["owner_inputs"])
+        except (TypeError, ValueError):
+            out["owner_inputs"] = -1
+        if out["owner_inputs"] < 0:
+            print(f"run-record: {where}: owner_inputs {o['owner_inputs']!r} is not a count; left null", file=sys.stderr)
+            out["owner_inputs"] = None
         return out
     return wrapped
 
@@ -92,9 +92,9 @@ def aware(value, flag):
 def derive(args):
     try:
         cards = json.loads(Path(args.comments).read_text())
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         fail(f"{args.comments} is not readable JSON ({e.__class__.__name__})")
-    if not isinstance(cards, list) or len(cards) != 1:
+    if not isinstance(cards, list) or len(cards) != 1 or not isinstance(cards[0], dict):
         fail("derive takes the comments of exactly one card")
     green = aware(args.ci_green_at, "--ci-green-at") if args.ci_green_at else None
     stats = {"skipped_malformed": 0}
@@ -103,7 +103,7 @@ def derive(args):
     if args.jsonl:
         try:
             merge_jsonl(events, Path(args.jsonl).read_text())
-        except OSError as e:
+        except (OSError, UnicodeDecodeError) as e:
             fail(f"{args.jsonl} is not readable ({e.__class__.__name__})")
     timed = [e for e in events if "state" in e and ts_key(e.get("ts")) != float("-inf")]
     dropped = len(events) - len(timed)
@@ -209,10 +209,12 @@ def append(args):
             if line.get("card") and old.get("card") == line.get("card"):
                 refuse(f"card {line['card']} is already recorded (line {n}); one line per card")
     try:
-        r = subprocess.run(CHECK + ["--schemafile", str(args.schema), args.line], capture_output=True, text=True)
+        r = subprocess.run(CHECK + ["--schemafile", str(args.schema), args.line], capture_output=True, text=True,
+                           timeout=300)
     except FileNotFoundError:
-        print("run-record: uvx not found (requirement uv)", file=sys.stderr)
-        sys.exit(1)
+        fail("uvx not found (requirement uv)")
+    except subprocess.TimeoutExpired:
+        fail("schema check did not finish in 300 s (uvx fetching check-jsonschema?); nothing written")
     out = (r.stdout + r.stderr).strip()
     if r.returncode != 0 and "validation errors" in out.lower():
         refuse("line does not match the schema:\n" + out)
@@ -221,10 +223,13 @@ def append(args):
     if len(line["stops"]) != line["owner_inputs_after_approval"]:
         refuse(f"stops has {len(line['stops'])} entries but owner_inputs_after_approval is "
                f"{line['owner_inputs_after_approval']}: one stop per owner input")
-    args.dir.mkdir(parents=True, exist_ok=True)
     lead = "\n" if runs.exists() and existing and not existing.endswith("\n") else ""
-    with runs.open("a") as f:
-        f.write(lead + json.dumps(line, ensure_ascii=False) + "\n")
+    try:
+        args.dir.mkdir(parents=True, exist_ok=True)
+        with runs.open("a") as f:
+            f.write(lead + json.dumps(line, ensure_ascii=False) + "\n")
+    except OSError as e:
+        fail(f"{runs} could not be written ({e.__class__.__name__})")
     print(f"run-record: {line['run_id']} appended to {runs}")
 
 

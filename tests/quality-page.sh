@@ -90,4 +90,16 @@ has "no-data mark" 'class="none"'; has "median without data" "<b>—</b>mediana 
 grep -q 'class="zero"' "$tmp/out.html" && fail "missing owner_inputs drawn as the target 0"
 python3 "$qp" "$tmp/runs.jsonl" -o "$tmp/out.html" 2>/dev/null
 for h in "Inputs do dono depois da aprovação, por rodada" "Paradas por causa" "Spec, review e skills" "Todas as rodadas"; do has "heading" "<h2>$h</h2>"; done
+# 5. A hand-edited line with malformed values is drawn with a note, never a crash.
+python3 - "$root/schema/examples/run.json" > "$tmp/bad.jsonl" <<'PY'
+import json, sys
+a = json.load(open(sys.argv[1]))
+print(json.dumps(dict(a, title=5, owner_inputs_after_approval=2, stops=[{"avoidable_in_spec": True}, "x"],
+                      hours_to_draft_pr_green_ci="2", review_findings_per_commit=["1", 2])))
+PY
+python3 "$qp" "$tmp/bad.jsonl" -o "$tmp/out.html" 2>"$tmp/err" || fail "malformed line crashed the page"
+grep -q "a stop that is not an object with a cause" "$tmp/err" || fail "malformed stop not noted"
+grep -q "hours that are not a number" "$tmp/err" || fail "malformed hours not noted"
+has "other cause row" "<span>outra</span>"
+grep -q ">None<\|None (evit" "$tmp/out.html" && fail "a stop without cause shows None"
 echo "PASS: quality-page missing inputs and headings"
