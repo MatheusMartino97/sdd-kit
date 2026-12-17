@@ -140,10 +140,10 @@ def merge_jsonl(events, raw):
         if before:
             target = max(before, key=lambda e: ts_key(e.get("ts")))
             if not any(k in target for k in frag):
-                target.update(frag)
+                target.update(frag, _local=True)
                 continue
             warn(f"{where}: the matching event of card {card} already has these lines; kept as a separate event")
-        ev = dict(frag, card=card, ts=rec["ts"])
+        ev = dict(frag, card=card, ts=rec["ts"], _local=True)
         events.append(ev)
         by_card.setdefault(card, []).append(ev)
     return events
@@ -188,8 +188,9 @@ def summarize(events, stats):
         # in standard, where the full review must write it, a newest review without the key is unknown, never an older count
         keyed = lambda e: "owner_inputs" in (e.get("outcome") or {})
         src = [e for e in evs if keyed(e) or (track == "standard" and e.get("cmd") == "review")]
-        # a key-less review right after a keyed non-review event (a local jsonl line merged one event early) keeps that value
-        while len(src) > 1 and not keyed(src[-1]) and keyed(src[-2]) and src[-2].get("cmd") != "review":
+        # a key-less review right after an event keyed by a local jsonl line (written just before the comment, so merged
+        # one event early) keeps that value
+        while len(src) > 1 and not keyed(src[-1]) and keyed(src[-2]) and src[-2].get("_local"):
             src.pop()
         last = src[-1] if src else {}
         newest = (last.get("outcome") or {}).get("owner_inputs")

@@ -36,6 +36,7 @@ assert d["reclassified_mid_work_pct"]==33.3, d
 assert d["review_blockers_by_track"]["fix"]==1, d
 assert d["rework"]==2 and d["test_env_bugs"]==1 and d["bug_rate_pct"]==33.3, d
 assert d["median_lead_time_hours_by_track"]=={"fix":3.0}, d
+assert d["owner_inputs_unmeasured_by_track"]=={}, d
 '
 out="$(python3 "$cal" < "$tmp/in.json")"
 check stdin 'assert d["cards"]==3, d'
@@ -168,6 +169,16 @@ cat > "$tmp/own.json" <<JSON
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev pr in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T10:00:05Z"}]},
+ {"card":"l2","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev pr in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T10:00:05Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T11:00:05Z"}]},
+ {"card":"l3","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev pr in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T10:00:05Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T11:00:05Z"}]},
  {"card":"p1","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev build in_progress standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
@@ -195,15 +206,18 @@ cat > "$tmp/own.jsonl" <<'JSONL'
 {"card":"j3","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":-1}}
 {"card":"j5","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":"unknown"}}
 {"card":"l1","ts":"2026-12-14T10:00:00Z","outcome":{"owner_inputs":0}}
+{"card":"l2","ts":"2026-12-14T10:00:00Z","outcome":{"owner_inputs":1}}
+{"card":"l2","ts":"2026-12-14T11:00:00Z","outcome":{"owner_inputs":3}}
+{"card":"l3","ts":"2026-12-14T10:00:00Z","outcome":{"owner_inputs":2}}
 {"card":"j6","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":10000000000}}
 {"card":"j4","ts":"2026-12-14T09:00:01Z","outcome":{"review_blocker":-1,"rework":1.5,"owner_inputs":2.0}}
 JSONL
 out="$(python3 "$cal" "$tmp/own.json" --jsonl "$tmp/own.jsonl" 2>"$tmp/own.err")" || fail "owner_inputs case crashed: $(cat "$tmp/own.err")"
 check owner_inputs '
-assert d["owner_inputs_by_track"]=={"standard":6,"fix":8}, d
-assert d["median_owner_inputs_by_track"]=={"standard":0.5,"fix":4}, d
-assert d["owner_inputs_measured_cards"]==8, d
-assert d["owner_inputs_unmeasured_by_track"]=={"standard":13}, d
+assert d["owner_inputs_by_track"]=={"standard":9,"fix":8}, d
+assert d["median_owner_inputs_by_track"]=={"standard":1,"fix":4}, d
+assert d["owner_inputs_measured_cards"]==9, d
+assert d["owner_inputs_unmeasured_by_track"]=={"standard":14}, d
 assert d["review_blockers_by_track"]=={"standard":1,"fix":0}, d
 assert d["rework"]==0, d
 '
@@ -213,10 +227,31 @@ done
 grep -qF "outcome review_blocker 'x' is not a count, counted as 0" "$tmp/own.err" || fail "bad review_blocker not reported"
 grep -qF "outcome review_blocker -1 is not a count, counted as 0" "$tmp/own.err" || fail "negative review_blocker not reported"
 grep -qF "outcome rework 1.5 is not a count, counted as 0" "$tmp/own.err" || fail "float rework not reported"
+# count bound: 999999999 is a count as int and as text, 1000000000 is not
+cat > "$tmp/edge.json" <<JSON
+[{"card":"e1","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: 999999999}')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"e2","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"e3","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]}]
+JSON
+printf '%s\n' '{"card":"e2","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":999999999}}' '{"card":"e3","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":1000000000}}' > "$tmp/edge.jsonl"
+out="$(python3 "$cal" "$tmp/edge.json" --jsonl "$tmp/edge.jsonl" 2>"$tmp/edge.err")" || fail "count bound case crashed"
+check owner_inputs_bound '
+assert d["owner_inputs_by_track"]=={"standard":1999999998}, d
+assert d["owner_inputs_unmeasured_by_track"]=={"standard":1}, d
+'
+grep -qF "owner_inputs 1000000000 is not a count" "$tmp/edge.err" || fail "1000000000 accepted as a count"
 grep -qF "card r1: owner_inputs no review event; card not measured" "$tmp/own.err" || fail "released standard card without review not reported"
 grep -qF "card p1:" "$tmp/own.err" && fail "card still in build reported as unmeasured"
 grep -qF "card l1:" "$tmp/own.err" && fail "local count merged one event early was lost"
 grep -qF "owner_inputs 10000000000 is not a count" "$tmp/own.err" || fail "huge JSON int accepted as a count"
+grep -qF "card l2:" "$tmp/own.err" && fail "local count of a second review in a row was lost"
+grep -qF "card l3: owner_inputs key missing (event review at 2026-12-14T11:00:05Z)" "$tmp/own.err" || fail "two reviews without a count fell back to an older local count"
 grep -qF "card k1: owner_inputs key missing (event review at 2026-12-14T10:00:00Z); card not measured" "$tmp/own.err" || fail "newer review without the key fell back to an older count"
 grep -qF "card u1: owner_inputs unknown or invalid (event review at 2026-12-14T10:00:00Z); card not measured" "$tmp/own.err" || fail "unknown after a count not reported"
 grep -qF "owner_inputs 'unknown'" "$tmp/own.err" && fail "the typed marker unknown was reported as a bad value"
