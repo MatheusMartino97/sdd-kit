@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Short plan (`standard`) gains four sections, inside the hashed text: fact audit (`file:line` for every "always / never / only / the last call / when it runs" claim), a results table per write or trigger (result, counts as done, typed marker, other readers), principles (defaults in `reference/default-principles.md`, exceptions only) and an autonomy contract. Design refuses a plan without them.
+- Build (`standard`): one commit per plan step, each reviewed by a clean-context subagent; stops only on the contract's conditions or an "always ask" item; the gate runs once, after the last step. The PR body gets an `Autonomia` section (per-commit lines, stop list, `Assumido:` lines).
+- Review (full) writes `owner_inputs` in its `outcome` line; `calibration.py` reports it per track (newest review event per card; a card without the key is not measured) and the retro shows it, target 0.
+
 ## 0.3.3
 
 - Registro da rodada e página de qualidade. `schema/run.schema.json` define a linha de cada rodada (inputs do dono depois da aprovação, paradas por causa e se eram evitáveis na spec, rodadas da spec, achados da review por commit, skills usadas e puladas, horas até o PR com CI verde). `scripts/run-record.py` deriva dos eventos o que eles já têm e só grava linha válida, nova e sem termo da denylist. `scripts/quality-page.py` gera a página. O `flow` (4b) registra no fim do `review`, ou do `pr` em `trivial`, e publica de novo o artefato privado. Tudo fica desligado sem a chave `quality` na config de usuário. `tests/run-record.sh` e `tests/quality-page.sh`.
