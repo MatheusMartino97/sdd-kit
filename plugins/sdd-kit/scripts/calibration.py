@@ -125,6 +125,7 @@ def merge_jsonl(events, raw):
             warn(f"{where}: no change, outcome or approved; skipped")
             continue
         frag = {}
+        local = {}  # marks an event whose owner_inputs came from this local line
         if "change" in rec:
             ch = rec["change"]
             if not isinstance(ch, dict):
@@ -132,6 +133,8 @@ def merge_jsonl(events, raw):
             frag["change"] = {k: str(v) for k, v in ch.items()} if isinstance(ch, dict) else {}
         if "outcome" in rec:
             frag["outcome"] = clean_outcome(rec["outcome"], where)
+            if "owner_inputs" in frag["outcome"]:
+                local = {"_local": True}
         if "approved" in rec:
             frag["approved"] = rec["approved"]
         card = str(rec["card"])
@@ -140,10 +143,10 @@ def merge_jsonl(events, raw):
         if before:
             target = max(before, key=lambda e: ts_key(e.get("ts")))
             if not any(k in target for k in frag):
-                target.update(frag, _local=True)
+                target.update(frag, **local)
                 continue
             warn(f"{where}: the matching event of card {card} already has these lines; kept as a separate event")
-        ev = dict(frag, card=card, ts=rec["ts"], _local=True)
+        ev = dict(frag, card=card, ts=rec["ts"], **local)
         events.append(ev)
         by_card.setdefault(card, []).append(ev)
     return events

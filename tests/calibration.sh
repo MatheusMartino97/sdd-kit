@@ -179,6 +179,10 @@ cat > "$tmp/own.json" <<JSON
  {"body":"$(ev pr in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T10:00:05Z"},
  {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T11:00:05Z"}]},
+ {"card":"z1","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: 2}')","created_at":"2026-12-14T10:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T11:00:00Z"}]},
  {"card":"p1","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev build in_progress standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
@@ -209,6 +213,7 @@ cat > "$tmp/own.jsonl" <<'JSONL'
 {"card":"l2","ts":"2026-12-14T10:00:00Z","outcome":{"owner_inputs":1}}
 {"card":"l2","ts":"2026-12-14T11:00:00Z","outcome":{"owner_inputs":3}}
 {"card":"l3","ts":"2026-12-14T10:00:00Z","outcome":{"owner_inputs":2}}
+{"card":"z1","ts":"2026-12-14T10:30:00Z","approved":"abc"}
 {"card":"j6","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":10000000000}}
 {"card":"j4","ts":"2026-12-14T09:00:01Z","outcome":{"review_blocker":-1,"rework":1.5,"owner_inputs":2.0}}
 JSONL
@@ -217,7 +222,7 @@ check owner_inputs '
 assert d["owner_inputs_by_track"]=={"standard":9,"fix":8}, d
 assert d["median_owner_inputs_by_track"]=={"standard":1,"fix":4}, d
 assert d["owner_inputs_measured_cards"]==9, d
-assert d["owner_inputs_unmeasured_by_track"]=={"standard":14}, d
+assert d["owner_inputs_unmeasured_by_track"]=={"standard":15}, d
 assert d["review_blockers_by_track"]=={"standard":1,"fix":0}, d
 assert d["rework"]==0, d
 '
@@ -252,6 +257,7 @@ grep -qF "card l1:" "$tmp/own.err" && fail "local count merged one event early w
 grep -qF "owner_inputs 10000000000 is not a count" "$tmp/own.err" || fail "huge JSON int accepted as a count"
 grep -qF "card l2:" "$tmp/own.err" && fail "local count of a second review in a row was lost"
 grep -qF "card l3: owner_inputs key missing (event review at 2026-12-14T11:00:05Z)" "$tmp/own.err" || fail "two reviews without a count fell back to an older local count"
+grep -qF "card z1: owner_inputs key missing" "$tmp/own.err" || fail "an unrelated local line revived an older comment count"
 grep -qF "card k1: owner_inputs key missing (event review at 2026-12-14T10:00:00Z); card not measured" "$tmp/own.err" || fail "newer review without the key fell back to an older count"
 grep -qF "card u1: owner_inputs unknown or invalid (event review at 2026-12-14T10:00:00Z); card not measured" "$tmp/own.err" || fail "unknown after a count not reported"
 grep -qF "owner_inputs 'unknown'" "$tmp/own.err" && fail "the typed marker unknown was reported as a bad value"
