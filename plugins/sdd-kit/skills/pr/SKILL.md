@@ -29,7 +29,7 @@ Head `<full head sha>`: <each gate command> -> <result line>. <fix: test FAIL be
 ## O que não foi verificado
 <what was not run and why, plus ponytail's skipped/risk lines>
 ## Autonomia (standard)
-<build's per-commit lines, its stop list (or "nenhuma parada"), and its `Assumido:` lines>
+<build's per-commit lines, its stop list, and its `Assumido:` lines. "nenhuma parada" only when build handed over an empty list; no list from build (another session, lost context) -> "paradas: desconhecido", never "nenhuma parada">
 ## Risco de merge
 <revert undoes it? what it can affect>
 ```
