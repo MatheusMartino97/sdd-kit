@@ -80,7 +80,7 @@ Optional lines, only when they apply:
 ```
 change: {from: <track>, to: <track>, reason: size|risk_area|unknown|scope_change|user_choice}
 (a `canceled` event carries `reason:` from the same enum, plus `moved_upstream` (intake) and `children_canceled` (parent close); never free text)
-outcome: {review_blocker: <n>, rework: <n>, test_env_bug: <n>}
+outcome: {review_blocker: <n>, rework: <n>, test_env_bug: <n>, owner_inputs: <n>}
 owner: {branch: <branch>, session: <session id or "user">, since: <ISO-8601>}
 blocked_from: <kit_state>
 approved: <head sha>

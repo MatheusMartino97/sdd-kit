@@ -50,6 +50,8 @@ No style comments, no design axis. End with READY or BLOCKED.
 
 ## F1. Fix the inputs
 
+The default principles (`<plugin root>/reference/default-principles.md`) and the approved plan's exceptions hold in every step below without asking the user.
+
 1. `pr_status`: record `head_sha`. Guard: gate green on that head (build or pr ran it on this SHA; else stop and say so). The whole review is about that SHA; a push during the review restarts it.
 2. `list_pr_comments`: earlier findings and answers, so nothing already raised and answered is reported as new.
 3. Card text as in light mode (PR-only mode: card section only). Approved plan: the newest `sdd-kit:plan v1` comment on the card whose `sdd-kit:plan-approved` hash matches (design skill); none -> say so and stop (`standard` needs an approved plan).
@@ -98,7 +100,7 @@ You validate review findings. Read-only. For each finding, try to REFUTE it from
 1. To the user (escalated): a kept finding that changes scope, a public contract, stored data or security, or that the validator marked blocker. Show each with its evidence and ask what to do.
 2. The rest: the owner fixes without asking (back to `sdd-kit:build` for the fix, then gate, push, `update_pr`); the new head restarts F1.
 3. Post one `pr_comment`, in the output language: head SHA, criterion -> verdict -> evidence table, kept findings (severity, pass, `file:line`, consequence, what was done), refuted findings with the reason, execution (ran / not ran and why), design (one line per axis or "nada a reportar"), not checked. End with exactly `pronto para aprovação` (no open blocker or escalated finding) or `bloqueado`.
-4. Append the event (`cmd: review · state: in_review`, `outcome: {review_blocker: <kept blockers>}`). Blocking finding accepted by the user -> `set_state(in_progress)` and the event carries `state: in_progress`.
+4. Append the event (`cmd: review · state: in_review`, `outcome: {review_blocker: <kept blockers>, owner_inputs: <n>}`). `owner_inputs` = stops that waited for the user between the approved plan's `sdd-kit:plan-approved` comment and this event, the merge approval (`sdd-kit:ship` 9a) excluded: count them from the build's stop list in the PR body, `blocked` events and the escalations of F4.1, never from memory. Blocking finding accepted by the user -> `set_state(in_progress)` and the event carries `state: in_progress`.
 5. Remove only the two worktrees this run created (`git worktree remove`).
 
 The approval to merge is the user's, at `sdd-kit:ship` (9a); `pronto para aprovação` is not an approval.
