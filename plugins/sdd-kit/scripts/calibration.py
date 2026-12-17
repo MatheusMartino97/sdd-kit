@@ -199,7 +199,8 @@ def summarize(events, stats):
         elif src or (track == "standard" and released):
             unmeasured[track] = unmeasured.get(track, 0) + 1
             cause = "no review event" if not src else "key missing" if not keyed(last) else "unknown or invalid"
-            warn(f"card {card}: owner_inputs {cause} (event {last.get('cmd', 'jsonl')} at {last.get('ts')}); card not measured")
+            at = f" (event {last.get('cmd', 'jsonl')} at {last.get('ts')})" if src else ""
+            warn(f"card {card}: owner_inputs {cause}{at}; card not measured")
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:

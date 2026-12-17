@@ -213,7 +213,7 @@ done
 grep -qF "outcome review_blocker 'x' is not a count, counted as 0" "$tmp/own.err" || fail "bad review_blocker not reported"
 grep -qF "outcome review_blocker -1 is not a count, counted as 0" "$tmp/own.err" || fail "negative review_blocker not reported"
 grep -qF "outcome rework 1.5 is not a count, counted as 0" "$tmp/own.err" || fail "float rework not reported"
-grep -qF "card r1: owner_inputs no review event" "$tmp/own.err" || fail "released standard card without review not reported"
+grep -qF "card r1: owner_inputs no review event; card not measured" "$tmp/own.err" || fail "released standard card without review not reported"
 grep -qF "card p1:" "$tmp/own.err" && fail "card still in build reported as unmeasured"
 grep -qF "card l1:" "$tmp/own.err" && fail "local count merged one event early was lost"
 grep -qF "owner_inputs 10000000000 is not a count" "$tmp/own.err" || fail "huge JSON int accepted as a count"
