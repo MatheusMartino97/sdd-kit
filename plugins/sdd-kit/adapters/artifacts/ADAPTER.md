@@ -7,7 +7,7 @@
 
 ## Declaration
 
-`db: {rules: [{path: "", read: "owner", write: "owner"}]}` (only the owner reads or writes). Order: first publish, then `declare_capabilities`; later republishes keep it.
+`db: {rules: [{path: "", read: "owner", write: "owner"}]}` (only the owner reads or writes). Order: first publish, then `declare_capabilities`; later republishes keep it. A page without marks (the quality page of `flow`, 4b) declares nothing: `publish_page` skips `declare_capabilities`.
 
 ## Operations
 
