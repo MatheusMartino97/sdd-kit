@@ -94,7 +94,8 @@ else bad "always-ask gaps:$gaps"; fi
 
 # ---- 9. run record: flow names its scripts, its opt-in key and the page operations
 flow=plugins/sdd-kit/skills/flow/SKILL.md; gaps=""
-for t in run-record.py quality-page.py run.schema.json quality.page publish_page update_page "pronto para aprovação"; do
+for t in run-record.py quality-page.py run.schema.json quality.page publish_page update_page "pronto para aprovação" \
+  "Only when the user config has a \`quality\` key" "\`trivial\` when \`sdd-kit:pr\` ends"; do
   grep -qF "$t" "$flow" || gaps="$gaps $t"
 done
 for f in plugins/sdd-kit/scripts/run-record.py plugins/sdd-kit/scripts/quality-page.py; do [ -f "$f" ] || gaps="$gaps $f"; done

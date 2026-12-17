@@ -30,12 +30,15 @@ has "skipped" "Etapas puladas em alguma rodada: sdd-kit:design"
 has "hours" "<td>2.5</td>"; has "skills used" "sdd-kit:review"
 has "escaped title" "Segunda &lt;rodada&gt;"
 grep -q "<rodada>" "$tmp/out.html" && fail "title not escaped"
-grep -qiE "(src|href)=\"?https?://|@import|<script" "$tmp/out.html" && fail "external resource or script in the page"
+grep -qiE "(src|href)=[\"']?(https?:)?//|url\(|@import|<script|<link" "$tmp/out.html" && fail "external resource or script in the page"
+has "bar height of the top run" "height:100.0%"
+has "median hours figure" "<b>2.5</b>horas"
 echo "PASS: quality-page with runs"
 
-# 2. No file, or an empty one: the page says so.
-python3 "$qp" "$tmp/none.jsonl" -o "$tmp/out.html"
-has "empty" "Nenhuma rodada registrada ainda"
+# 2. A missing file is an error (a wrong path must not republish an empty page); an empty one says so.
+set +e; python3 "$qp" "$tmp/none.jsonl" -o "$tmp/none.html" 2>/dev/null; rc=$?; set -e
+[ "$rc" = 1 ] || fail "missing runs file: exit $rc, want 1"
+[ -e "$tmp/none.html" ] && fail "missing runs file still wrote a page"
 : > "$tmp/empty.jsonl"; python3 "$qp" "$tmp/empty.jsonl" -o "$tmp/out.html"
 has "empty file" "Nenhuma rodada registrada ainda"
 echo "PASS: quality-page empty"

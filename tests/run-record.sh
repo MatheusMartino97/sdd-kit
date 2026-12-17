@@ -17,7 +17,7 @@ cat > "$tmp/in.json" <<JSON
  {"body":"$(ev review in_review standard '\noutcome: {review_blocker: 0, owner_inputs: 2}')","created_at":"2026-12-17T14:00:00Z"},
  {"body":"plain comment","created_at":"2026-12-17T14:01:00Z"}]}]
 JSON
-out="$(python3 "$rr" derive "$tmp/in.json" --track standard)"
+out="$(python3 "$rr" derive "$tmp/in.json" --track standard 2>/dev/null)"
 echo "$out" | python3 -c "import json,sys; d=json.load(sys.stdin)
 assert d['skills_used']==['sdd-kit:flow','sdd-kit:groom','sdd-kit:build','sdd-kit:pr','sdd-kit:review'], d
 assert d['skills_skipped']==['sdd-kit:design'], d
@@ -26,6 +26,30 @@ assert d['owner_inputs_after_approval']==2, d" || fail "derive: $out"
 out="$(python3 "$rr" derive "$tmp/in.json" --track standard --ci-green-at 2026-12-17T14:15:00Z)"
 echo "$out" | python3 -c "import json,sys; assert json.load(sys.stdin)['hours_to_draft_pr_green_ci']==4.25" \
   || fail "derive --ci-green-at: $out"
+# newest review event wins; no review event -> null; naive --ci-green-at -> exit 1; events without time are said.
+python3 - "$tmp/in.json" > "$tmp/in2.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); c = d[0]["comments"]
+c.insert(5, dict(c[4], body=c[4]["body"].replace("owner_inputs: 2", "owner_inputs: 5"), created_at="2026-12-17T15:00:00Z"))
+print(json.dumps(d))
+PY
+python3 "$rr" derive "$tmp/in2.json" --track standard 2>/dev/null | python3 -c "import json,sys; assert json.load(sys.stdin)['owner_inputs_after_approval']==5" \
+  || fail "derive: not the newest review event"
+python3 - "$tmp/in.json" > "$tmp/in3.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d[0]["comments"] = [c for c in d[0]["comments"] if "cmd: review" not in c["body"]]
+print(json.dumps(d))
+PY
+python3 "$rr" derive "$tmp/in3.json" --track standard 2>/dev/null | python3 -c "import json,sys; assert json.load(sys.stdin)['owner_inputs_after_approval'] is None" \
+  || fail "derive: owner_inputs not null without a review event"
+set +e; python3 "$rr" derive "$tmp/in.json" --track standard --ci-green-at 2026-12-17T14:15:00 2>/dev/null; rc=$?; set -e
+[ "$rc" = 1 ] || fail "derive: naive --ci-green-at exit $rc, want 1"
+python3 - "$tmp/in.json" > "$tmp/in4.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d[0]["comments"][1].pop("created_at"); print(json.dumps(d))
+PY
+python3 "$rr" derive "$tmp/in4.json" --track standard 2>"$tmp/err" >/dev/null
+grep -q "1 event(s) without a usable created_at dropped" "$tmp/err" || fail "derive: dropped event was silent"
 echo "PASS: run-record derive"
 
 # 2. append: a valid line goes in; the file then has exactly that line.
@@ -52,13 +76,28 @@ refused() { # refused <name> <line file>
   cmp -s "$dir/runs.jsonl" "$tmp/before" || fail "$1: runs.jsonl changed"
 }
 refused "repeated run_id" "$tmp/ok.json"
-line "$tmp/ok.json" 'run_id="b"' 'track="sideways"' > "$tmp/l1.json"; refused "schema" "$tmp/l1.json"
-line "$tmp/ok.json" 'run_id="c"' 'owner_inputs_after_approval=2' > "$tmp/l2.json"; refused "stops count" "$tmp/l2.json"
-line "$tmp/ok.json" 'run_id="d"' 'title="Portal da ACME Corp"' > "$tmp/l3.json"; refused "denylist" "$tmp/l3.json"
-line "$tmp/ok.json" 'run_id="2026-12-17-acme-corp"' > "$tmp/l5.json"; refused "denylist in run_id" "$tmp/l5.json"
+line "$tmp/ok.json" 'run_id="b"' 'card="c-b"' 'track="sideways"' > "$tmp/l1.json"; refused "schema" "$tmp/l1.json"
+line "$tmp/ok.json" 'run_id="c"' 'card="c-c"' 'owner_inputs_after_approval=2' > "$tmp/l2.json"; refused "stops count" "$tmp/l2.json"
+line "$tmp/ok.json" 'run_id="d"' 'card="c-d"' 'title="Portal da ACME Corp"' > "$tmp/l3.json"; refused "denylist" "$tmp/l3.json"
+line "$tmp/ok.json" 'run_id="2026-12-17-acme-corp"' 'card="c-e"' > "$tmp/l5.json"; refused "denylist in run_id" "$tmp/l5.json"
 echo "not json" > "$tmp/l4.json"; refused "not JSON" "$tmp/l4.json"
 grep -q "denylisted" "$tmp/err" && fail "not-JSON refusal reported a denylist hit"
-echo "PASS: run-record refusals (repeated id, schema, stops count, denylist, not JSON)"
+line "$tmp/ok.json" 'run_id="f"' > "$tmp/l6.json"; refused "same card" "$tmp/l6.json"
+grep -q "already recorded" "$tmp/err" || fail "same card: wrong reason"
+echo "PASS: run-record refusals (repeated id, same card, schema, stops count, denylist, not JSON)"
+
+# 3b. Environment problems exit 1, not 2; a missing default denylist is said, not silent.
+line "$tmp/ok.json" 'run_id="g"' 'card="c-g"' > "$tmp/l7.json"
+set +e
+python3 "$rr" append "$tmp/l7.json" --dir "$dir" --denylist "$tmp/no-such.txt" 2>/dev/null; rc1=$?
+python3 "$rr" append "$tmp/l7.json" --dir "$dir" --denylist "$deny" --schema "$tmp/no-schema.json" 2>/dev/null; rc2=$?
+set -e
+[ "$rc1" = 1 ] || fail "explicit missing denylist: exit $rc1, want 1"
+[ "$rc2" = 1 ] || fail "missing schema: exit $rc2, want 1"
+cmp -s "$dir/runs.jsonl" "$tmp/before" || fail "environment failure wrote a line"
+XDG_CONFIG_HOME="$tmp/xdg" python3 "$rr" append "$tmp/l7.json" --dir "$dir" 2>"$tmp/err" >/dev/null || fail "append without denylist file"
+grep -q "not checked" "$tmp/err" || fail "missing default denylist was silent"
+echo "PASS: run-record environment (exit 1, denylist absence said)"
 
 # 4. STAGES stays in step with reference/tracks.md: every stage it names appears in that track's row.
 python3 - "$rr" "$root/plugins/sdd-kit/reference/tracks.md" <<'PY' || fail "STAGES drifted from tracks.md"
@@ -69,5 +108,10 @@ rows = {r.group(1): r.group(2) for r in re.finditer(r"^\| `(\w+)` \|[^|]*\|[^|]*
 for track, stages in m.STAGES.items():
     for s in stages[1:]:  # flow classifies every track; the rows list the stages after it
         assert s in rows[track], (track, s)
+# and back: the row's stages up to the record point (qa only applies with UI) are all in STAGES
+for track, last in (("trivial", "pr"), ("fix", "review"), ("standard", "review")):
+    row = [re.match(r"\s*([a-z-]+)", part).group(1) for part in rows[track].split("->")]
+    row = [s for s in row[: row.index(last) + 1] if s != "qa"]
+    assert row == m.STAGES[track][1:], (track, row, m.STAGES[track])
 PY
 echo "PASS: run-record stages match tracks.md"

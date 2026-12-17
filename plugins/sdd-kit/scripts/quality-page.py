@@ -65,7 +65,10 @@ th{color:var(--mute);font-weight:600}td.n{text-align:end}
 
 def load(path):
     runs = []
-    for n, raw in enumerate(Path(path).read_text().splitlines(), 1) if Path(path).exists() else []:
+    if not Path(path).is_file():
+        print(f"quality-page: {path} not found; nothing rendered (an empty file renders the empty page)", file=sys.stderr)
+        sys.exit(1)
+    for n, raw in enumerate(Path(path).read_text().splitlines(), 1):
         if not raw.strip():
             continue
         try:
@@ -74,10 +77,18 @@ def load(path):
             print(f"quality-page: line {n} is not JSON; skipped", file=sys.stderr)
             continue
         if isinstance(r, dict):
+            if not isinstance(r.get("owner_inputs_after_approval"), int):
+                print(f"quality-page: line {n} ({r.get('run_id')}) has no owner_inputs_after_approval; "
+                      "shown as — and left out of the figures", file=sys.stderr)
             runs.append(r)
         else:
             print(f"quality-page: line {n} is not an object; skipped", file=sys.stderr)
     return runs
+
+
+def inputs(r):
+    v = r.get("owner_inputs_after_approval")
+    return v if isinstance(v, int) else None
 
 
 def num(v):
@@ -85,13 +96,13 @@ def num(v):
 
 
 def inputs_chart(runs):
-    top = max([r.get("owner_inputs_after_approval") or 0 for r in runs] + [1])
+    top = max([inputs(r) or 0 for r in runs] + [1])
     cols, ticks = [], []
     for r in runs:
-        v = r.get("owner_inputs_after_approval") or 0
+        v = inputs(r)
         mark = f'<div class="bar" style="height:{v / top * 100:.1f}%"></div>' if v else '<div class="zero"></div>'
-        tip = f'{e(r.get("title", ""))} · {e(r.get("date", ""))} · {v} input(s)'
-        cols.append(f'<div class="col" tabindex="0" aria-label="{tip}"><span class="val">{v}</span>{mark}'
+        tip = f'{e(r.get("title", ""))} · {e(r.get("date", ""))} · {num(v)} input(s)'
+        cols.append(f'<div class="col" tabindex="0" aria-label="{tip}"><span class="val">{num(v)}</span>{mark}'
                     f'<span class="tip">{tip}</span></div>')
         ticks.append(f'<span title="{e(r.get("run_id", ""))}">{e(str(r.get("date", ""))[5:])}</span>')
     return (f'<div class="chart" role="img" aria-label="inputs do dono por rodada">{"".join(cols)}'
@@ -141,14 +152,14 @@ def render(runs):
                 'A primeira entra quando o <code>flow</code> chega ao ponto de registro.</p>')
     else:
         last = runs[-1]
-        ins = [r.get("owner_inputs_after_approval") or 0 for r in runs]
+        ins = [inputs(r) for r in runs if inputs(r) is not None] or [0]
         stops = [s for r in runs for s in r.get("stops") or []]
         avoid = sum(1 for s in stops if s.get("avoidable_in_spec"))
         hours = [r["hours_to_draft_pr_green_ci"] for r in runs if r.get("hours_to_draft_pr_green_ci") is not None]
         rounds = [r.get("spec_rounds") or 0 for r in runs]
         finds = [x for r in runs for x in r.get("review_findings_per_commit") or []]
         skipped = sorted({s for r in runs for s in r.get("skills_skipped") or []})
-        v = ins[-1]  # the headline figure
+        v = num(inputs(last))  # the headline figure
         main = f"""<p class="mute">Qualidade do sdd-kit · {len(runs)} rodada(s) · última em {e(str(last.get("date", "")))}</p>
 <h1>{v} input(s) do dono depois da aprovação na última rodada. Meta: 0</h1>
 <p>Cada barra é uma rodada do kit: quantas vezes o agente parou esperando o dono entre a aprovação do plano e o fim da review. Quanto menos, melhor.</p>

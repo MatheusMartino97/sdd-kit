@@ -15,7 +15,8 @@ completes the rest of the line.
 append validates LINE_JSON against schema/run.schema.json with check-jsonschema (through uvx),
 checks that stops has one entry per owner input, refuses a run_id already in the file and a title
 or run_id holding a term of the denylist, and only then appends the line to <dir>/runs.jsonl.
-Exit codes: 0 written, 2 refused (nothing written, reason on stderr), 1 usage or I/O error.
+It also refuses a card already recorded (one line per card). Exit codes: 0 written, 2 refused
+(nothing written, reason on stderr), 1 usage or I/O error, or a schema check that could not run.
 Stdlib only.
 """
 import argparse, json, os, subprocess, sys
@@ -44,32 +45,63 @@ def refuse(msg):
     sys.exit(2)
 
 
+def fail(msg):
+    print("run-record: " + msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def config_base():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")) / "sdd-kit"
+
+
 def default_dir():
     if os.environ.get("SDD_KIT_METRICS_DIR"):
         return Path(os.environ["SDD_KIT_METRICS_DIR"])
-    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(base) / "sdd-kit" / "metrics"
+    return config_base() / "metrics"
+
+
+def aware(value, flag):
+    try:
+        t = ts(value)
+    except (TypeError, ValueError):
+        fail(f"{flag} {value!r} is not an ISO-8601 time")
+    if t.tzinfo is None:
+        fail(f"{flag} {value!r} has no timezone; give it with Z or an offset")
+    return t
 
 
 def derive(args):
-    cards = json.loads(Path(args.comments).read_text())
+    try:
+        cards = json.loads(Path(args.comments).read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        fail(f"{args.comments} is not readable JSON ({e.__class__.__name__})")
     if not isinstance(cards, list) or len(cards) != 1:
-        print("run-record: derive takes the comments of exactly one card", file=sys.stderr)
-        sys.exit(1)
+        fail("derive takes the comments of exactly one card")
+    green = aware(args.ci_green_at, "--ci-green-at") if args.ci_green_at else None
     stats = {"skipped_malformed": 0}
     events = events_from_comments(cards, stats)
     if args.jsonl:
         merge_jsonl(events, Path(args.jsonl).read_text())
-    events = sorted((e for e in events if "state" in e and ts_key(e.get("ts")) != float("-inf")),
-                    key=lambda e: ts_key(e["ts"]))
+    timed = [e for e in events if "state" in e and ts_key(e.get("ts")) != float("-inf")]
+    dropped = sum(1 for e in events if "state" in e) - len(timed)
+    if dropped:
+        print(f"run-record: {dropped} event(s) without a usable created_at dropped", file=sys.stderr)
+    if events and not timed:
+        fail("no event has a usable created_at; nothing derived")
+    events = sorted(timed, key=lambda e: ts_key(e["ts"]))
     classified = [e for e in events if e["confirmed"] != "none"]
     used = list(dict.fromkeys("sdd-kit:" + e["cmd"] for e in events))
     skipped = ["sdd-kit:" + s for s in STAGES[args.track] if "sdd-kit:" + s not in used]
     hours = None
     if classified:
-        start = ts(classified[0]["ts"])
-        end = ts(args.ci_green_at) if args.ci_green_at else next(
-            (ts(e["ts"]) for e in events if e["cmd"] == "pr"), None)
+        # A trivial card without a card is born at pr and gets its held events after it: start at the
+        # earliest event, never after the end.
+        start = min(ts(events[0]["ts"]), ts(classified[0]["ts"]))
+        end = green
+        if end is None:
+            end = next((ts(e["ts"]) for e in events if e["cmd"] == "pr"), None)
+            if end is not None:
+                print("run-record: no --ci-green-at; hours end at the first pr event", file=sys.stderr)
         if end is not None:
             hours = round(max((end - start).total_seconds(), 0) / 3600, 2)
     reviews = [e for e in events if e["cmd"] == "review"]
@@ -88,7 +120,7 @@ def words(text):
 
 def denylisted(text, path):
     if not path.is_file():
-        return False
+        return False  # optional, like the gate's; append says when it is absent
     have = words(text)
     terms = [words(t).strip() for t in path.read_text().splitlines()]
     return any(t and t in have for t in terms)
@@ -101,6 +133,12 @@ def append(args):
         refuse(f"{args.line} is not readable JSON ({e.__class__.__name__})")
     if not isinstance(line, dict):
         refuse("the line is not a JSON object")
+    if not args.schema.is_file():
+        fail(f"schema {args.schema} not found")
+    if not args.denylist.is_file() and args.denylist_given:
+        fail(f"denylist {args.denylist} not found")
+    if not args.denylist.is_file():
+        print(f"run-record: denylist {args.denylist} not found; title and run_id not checked", file=sys.stderr)
     # Cheap local refusals first; the schema check starts a process.
     for key in ("title", "run_id"):
         if isinstance(line.get(key), str) and denylisted(line[key], args.denylist):
@@ -116,13 +154,18 @@ def append(args):
                 refuse(f"{runs} line {n} is not JSON; fix the file before appending")
             if isinstance(old, dict) and old.get("run_id") == line.get("run_id"):
                 refuse(f"run_id {line['run_id']} is already recorded (line {n}); lines are never edited")
+            if isinstance(old, dict) and line.get("card") and old.get("card") == line.get("card"):
+                refuse(f"card {line['card']} is already recorded (line {n}); one line per card")
     try:
         r = subprocess.run(CHECK + ["--schemafile", str(args.schema), args.line], capture_output=True, text=True)
     except FileNotFoundError:
         print("run-record: uvx not found (requirement uv)", file=sys.stderr)
         sys.exit(1)
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 0 and "validation errors" in out.lower():
+        refuse("line does not match the schema:\n" + out)
     if r.returncode != 0:
-        refuse("line does not match the schema:\n" + (r.stdout + r.stderr).strip())
+        fail("schema check could not run:\n" + out)
     if len(line["stops"]) != line["owner_inputs_after_approval"]:
         refuse(f"stops has {len(line['stops'])} entries but owner_inputs_after_approval is "
                f"{line['owner_inputs_after_approval']}: one stop per owner input")
@@ -143,10 +186,13 @@ def main():
     a = sub.add_parser("append")
     a.add_argument("line")
     a.add_argument("--dir", type=Path, default=default_dir())
-    a.add_argument("--denylist", type=Path, default=Path(os.environ.get(
-        "SDD_KIT_DENYLIST", str(Path.home() / ".config" / "sdd-kit" / "denylist.txt"))))
+    a.add_argument("--denylist", type=Path)
     a.add_argument("--schema", type=Path, default=HERE.parent / "schema" / "run.schema.json")
     args = p.parse_args()
+    if args.cmd == "append":
+        given = args.denylist or (Path(os.environ["SDD_KIT_DENYLIST"]) if os.environ.get("SDD_KIT_DENYLIST") else None)
+        args.denylist_given = given is not None
+        args.denylist = given or config_base() / "denylist.txt"
     derive(args) if args.cmd == "derive" else append(args)
 
 
