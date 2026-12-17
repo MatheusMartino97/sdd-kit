@@ -40,7 +40,7 @@ Report JSON lines {"id","severity":"blocker|major|minor","file","line","claim","
 No style comments. End with READY or BLOCKED.
 ```
 
-  Verify each finding against the code; fix the kept ones inside the step (a new commit, reviewed the same way); a finding outside the contract is a stop. Record one line per commit for the PR body: `commit <sha>: READY|BLOCKED · findings <n> · kept <n>`. The gate does not run per commit: it runs once, in section 2, after the last step.
+  Verify each finding against the code; fix the kept ones inside the step (a new commit, reviewed the same way); a finding whose fix falls outside the step, or that hits one of the contract's stop conditions, is a stop. Record one line per commit for the PR body: `commit <sha>: READY|BLOCKED · findings <n> · kept <n>`. The gate does not run per commit: it runs once, in section 2, after the last step.
 - `fix`: test first with `sdd-kit:tdd`. The seam is the one named in the card's acceptance criterion; do not ask the user for seams. Run the new test and keep the line showing it FAIL before the fix and PASS after. A test that never failed proves nothing.
 - `has_ui: true` and the change touches `ui_paths`: one UI skill per role, by name, only if installed (else say so and go on): components -> `sdd-kit-design:astryx-guide` with the `astryx` plugin; visual direction -> `frontend-design`; a whole new page -> `hallmark`. Never run a third-party install or hook script.
 - `trivial`: no new test unless ponytail's rule asks for one (new non-trivial logic).

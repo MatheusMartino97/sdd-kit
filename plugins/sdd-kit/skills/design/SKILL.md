@@ -60,7 +60,7 @@ Rules:
 - Fact audit: every sentence of the plan or the card that claims how the code behaves with "always", "never", "only", "the last call" or "when it runs" (and their equivalents in the output language: "sempre", "nunca", "só", "a última chamada", "quando executa") gets a `Fatos conferidos` line with `file:line` at the base SHA. A sentence the code contradicts is fixed before asking for approval. None: the section says `nenhuma`.
 - Results table: one row per result of the domain for each write or trigger the plan adds or changes (success, each failure, unknown, absent), with which one counts as done, the typed marker it leaves and who else reads that marker. No write or trigger: `nenhuma`.
 - Principles: the defaults of `<plugin root>/reference/default-principles.md` hold without listing them; the section names only exceptions, each approved with the plan.
-- Autonomy contract: what the agent does alone during build and review, and every condition that stops it. It always includes the "always ask" items of tracks.md, a plan that no longer holds, an unplanned risk area and the size alarm. It is approved with the plan (it sits inside the hashed text).
+- Autonomy contract: what the agent does alone during build and review, and every condition that stops it. It always includes the "always ask" items of tracks.md, a plan that no longer holds, an unplanned risk area, the size alarm, and the stops `sdd-kit:build` defines (same check failing 3 times, a security finding outside scope, the owner check before push). It is approved with the plan (it sits inside the hashed text).
 - A plan missing any of these sections is not shown for approval: complete it first.
 
 ### 3. Alarms
