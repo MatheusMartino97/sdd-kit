@@ -14,7 +14,7 @@ completes the rest of the line.
 
 append validates LINE_JSON against schema/run.schema.json with check-jsonschema (through uvx),
 checks that stops has one entry per owner input, refuses a run_id already in the file and a title
-holding a term of the denylist, and only then appends the line to <dir>/runs.jsonl.
+or run_id holding a term of the denylist, and only then appends the line to <dir>/runs.jsonl.
 Exit codes: 0 written, 2 refused (nothing written, reason on stderr), 1 usage or I/O error.
 Stdlib only.
 """
@@ -81,12 +81,17 @@ def derive(args):
     print(json.dumps(out, ensure_ascii=False))
 
 
-def denylisted(title, path):
+def words(text):
+    """Lowercase, every run of non-alphanumerics as one space: "ACME-Corp" and "acme corp" match."""
+    return " " + " ".join("".join(c if c.isalnum() else " " for c in text.lower()).split()) + " "
+
+
+def denylisted(text, path):
     if not path.is_file():
         return False
-    low = title.lower()
-    terms = [t.strip().lower() for t in path.read_text().splitlines()]
-    return any(t and t in low for t in terms)
+    have = words(text)
+    terms = [words(t).strip() for t in path.read_text().splitlines()]
+    return any(t and t in have for t in terms)
 
 
 def append(args):
@@ -97,8 +102,9 @@ def append(args):
     if not isinstance(line, dict):
         refuse("the line is not a JSON object")
     # Cheap local refusals first; the schema check starts a process.
-    if isinstance(line.get("title"), str) and denylisted(line["title"], args.denylist):
-        refuse("title holds a denylisted term; write it without client or project names")
+    for key in ("title", "run_id"):
+        if isinstance(line.get(key), str) and denylisted(line[key], args.denylist):
+            refuse(f"{key} holds a denylisted term; write it without client or project names")
     runs = args.dir / "runs.jsonl"
     if runs.exists():
         for n, raw in enumerate(runs.read_text().splitlines(), 1):
