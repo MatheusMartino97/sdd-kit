@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# quality-page.py: self-contained page with the inputs chart and every other metric of runs.jsonl.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+qp="$root/plugins/sdd-kit/scripts/quality-page.py"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+fail() { echo "FAIL: $1"; exit 1; }
+has() { grep -qF -- "$2" "$tmp/out.html" || fail "$1: missing $2"; }
+
+# 1. Two runs: every run id, the inputs value of each, the target, each metric section, no external URL.
+python3 - "$root/schema/examples/run.json" > "$tmp/runs.jsonl" <<'PY'
+import json, sys
+a = json.load(open(sys.argv[1]))
+b = dict(a, run_id="2026-12-18-segunda", date="2026-12-18", title="Segunda <rodada>",
+         owner_inputs_after_approval=0, stops=[], spec_rounds=1, review_findings_per_commit=[3],
+         skills_skipped=["sdd-kit:design"], hours_to_draft_pr_green_ci=None)
+print(json.dumps(a)); print("not json"); print(json.dumps(b))
+PY
+python3 "$qp" "$tmp/runs.jsonl" -o "$tmp/out.html" 2>"$tmp/err"
+grep -q "line 2 is not JSON" "$tmp/err" || fail "bad line not reported"
+has "doctype" "<!DOCTYPE html>"
+has "run 1" "2026-12-17-exemplo"; has "run 2" "2026-12-18-segunda"
+has "headline" "0 input(s) do dono depois da aprovação na última rodada. Meta: 0"
+has "target" "meta: 0"
+has "inputs of run 1" "Exemplo de rodada · 2026-12-17 · 1 input(s)"
+has "stops" "fato do código não conferido"; has "avoidable" "evitável na spec"
+has "spec rounds" "Rodadas da spec: mediana 2"
+has "findings" "3 commit(s) revisado(s), 5 achado(s)"
+has "skipped" "Etapas puladas em alguma rodada: sdd-kit:design"
+has "hours" "<td>2.5</td>"; has "skills used" "sdd-kit:review"
+has "escaped title" "Segunda &lt;rodada&gt;"
+grep -q "<rodada>" "$tmp/out.html" && fail "title not escaped"
+grep -qiE "(src|href)=\"?https?://|@import|<script" "$tmp/out.html" && fail "external resource or script in the page"
+echo "PASS: quality-page with runs"
+
+# 2. No file, or an empty one: the page says so.
+python3 "$qp" "$tmp/none.jsonl" -o "$tmp/out.html"
+has "empty" "Nenhuma rodada registrada ainda"
+: > "$tmp/empty.jsonl"; python3 "$qp" "$tmp/empty.jsonl" -o "$tmp/out.html"
+has "empty file" "Nenhuma rodada registrada ainda"
+echo "PASS: quality-page empty"
