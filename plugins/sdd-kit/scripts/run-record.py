@@ -81,22 +81,34 @@ def derive(args):
     stats = {"skipped_malformed": 0}
     events = events_from_comments(cards, stats)
     if args.jsonl:
-        merge_jsonl(events, Path(args.jsonl).read_text())
+        try:
+            merge_jsonl(events, Path(args.jsonl).read_text())
+        except OSError as e:
+            fail(f"{args.jsonl} is not readable ({e.__class__.__name__})")
     timed = [e for e in events if "state" in e and ts_key(e.get("ts")) != float("-inf")]
-    dropped = sum(1 for e in events if "state" in e) - len(timed)
+    dropped = len(events) - len(timed)
     if dropped:
-        print(f"run-record: {dropped} event(s) without a usable created_at dropped", file=sys.stderr)
-    if events and not timed:
-        fail("no event has a usable created_at; nothing derived")
+        print(f"run-record: {dropped} event(s) dropped (no usable created_at, or a local line with no stage "
+              "event to merge into)", file=sys.stderr)
+    if not timed:
+        fail(f"no usable sdd-kit event in the {len(cards[0].get('comments') or [])} comment(s) read; nothing derived")
     events = sorted(timed, key=lambda e: ts_key(e["ts"]))
     classified = [e for e in events if e["confirmed"] != "none"]
+    # The run starts at classification: upstream events (intake, plan-cycle) before it are not this run's.
+    if classified:
+        events = [e for e in events if ts_key(e["ts"]) >= ts_key(classified[0]["ts"]) or e["cmd"] == "pr"]
     used = list(dict.fromkeys("sdd-kit:" + e["cmd"] for e in events))
     skipped = ["sdd-kit:" + s for s in STAGES[args.track] if "sdd-kit:" + s not in used]
     hours = None
-    if classified:
-        # A trivial card without a card is born at pr and gets its held events after it: start at the
-        # earliest event, never after the end.
-        start = min(ts(events[0]["ts"]), ts(classified[0]["ts"]))
+    if not classified:
+        print("run-record: no classification event; hours left null", file=sys.stderr)
+    else:
+        # From the flow classification event. A trivial run without a card is born at pr and gets its
+        # held flow event after it: then the first pr event is the start.
+        start = ts(classified[0]["ts"])
+        first_pr = next((ts(e["ts"]) for e in events if e["cmd"] == "pr"), None)
+        if first_pr is not None and first_pr < start:
+            start = first_pr
         end = green
         if end is None:
             end = next((ts(e["ts"]) for e in events if e["cmd"] == "pr"), None)
@@ -104,6 +116,8 @@ def derive(args):
                 print("run-record: no --ci-green-at; hours end at the first pr event", file=sys.stderr)
         if end is not None:
             hours = round(max((end - start).total_seconds(), 0) / 3600, 2)
+        else:
+            print("run-record: no pr event and no --ci-green-at; hours left null", file=sys.stderr)
     reviews = [e for e in events if e["cmd"] == "review"]
     inputs = reviews[-1].get("outcome", {}).get("owner_inputs") if reviews else None
     out = {"track": args.track, "skills_used": used, "skills_skipped": skipped,
@@ -129,8 +143,10 @@ def denylisted(text, path):
 def append(args):
     try:
         line = json.loads(Path(args.line).read_text())
-    except (OSError, json.JSONDecodeError) as e:
-        refuse(f"{args.line} is not readable JSON ({e.__class__.__name__})")
+    except OSError as e:
+        fail(f"{args.line} is not readable ({e.__class__.__name__})")
+    except json.JSONDecodeError:
+        refuse(f"{args.line} is not JSON")
     if not isinstance(line, dict):
         refuse("the line is not a JSON object")
     if not args.schema.is_file():
@@ -151,7 +167,7 @@ def append(args):
             try:
                 old = json.loads(raw)
             except json.JSONDecodeError:
-                refuse(f"{runs} line {n} is not JSON; fix the file before appending")
+                fail(f"{runs} line {n} is not JSON; the runs file needs a repair by the user before any append")
             if isinstance(old, dict) and old.get("run_id") == line.get("run_id"):
                 refuse(f"run_id {line['run_id']} is already recorded (line {n}); lines are never edited")
             if isinstance(old, dict) and line.get("card") and old.get("card") == line.get("card"):

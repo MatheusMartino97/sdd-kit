@@ -1,0 +1,4 @@
+# Invalid: quality.page is not a string.
+version: 1
+quality:
+  page: 3

@@ -59,6 +59,9 @@ jobs:
           for f in schema/examples/invalid/run-*.json; do
             if uvx check-jsonschema==0.40.0 --schemafile schema/run.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
           done
+          for f in schema/examples/invalid/user-config-*.yml; do
+            if uvx check-jsonschema==0.40.0 --schemafile schema/user-config.schema.json "$f"; then echo "::error::$f should be rejected"; exit 1; fi
+          done
   tests:
     runs-on: ubuntu-24.04
     steps:

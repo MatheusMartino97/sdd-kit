@@ -10,6 +10,9 @@ cj --schemafile schema/run.schema.json schema/examples/run.json
 for f in schema/examples/invalid/run-*.json; do
   if cj --schemafile schema/run.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
 done
+for f in schema/examples/invalid/user-config-*.yml; do
+  if cj --schemafile schema/user-config.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
+done
 for f in schema/examples/invalid/*.yml; do
   if cj --schemafile schema/sdd-kit.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
 done

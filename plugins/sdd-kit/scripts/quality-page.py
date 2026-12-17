@@ -46,6 +46,7 @@ p{max-width:70ch}.mute{color:var(--mute)}
 .col{flex:1 1 0;max-width:72px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
 .bar{width:70%;background:var(--s1);border-radius:4px 4px 0 0;min-height:0}
 .zero{width:70%;height:3px;background:var(--s1);border-radius:2px}
+.none{width:70%;height:3px;border-top:2px dashed var(--mute)}
 .val{font-size:13px;margin-bottom:4px}
 .col:hover .tip,.col:focus .tip{display:block}
 .tip{display:none;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 8px;border-radius:4px;font-size:13px;white-space:nowrap;z-index:2}
@@ -100,7 +101,8 @@ def inputs_chart(runs):
     cols, ticks = [], []
     for r in runs:
         v = inputs(r)
-        mark = f'<div class="bar" style="height:{v / top * 100:.1f}%"></div>' if v else '<div class="zero"></div>'
+        mark = ('<div class="none" title="sem dado"></div>' if v is None else
+                f'<div class="bar" style="height:{v / top * 100:.1f}%"></div>' if v else '<div class="zero"></div>')
         tip = f'{e(r.get("title", ""))} · {e(r.get("date", ""))} · {num(v)} input(s)'
         cols.append(f'<div class="col" tabindex="0" aria-label="{tip}"><span class="val">{num(v)}</span>{mark}'
                     f'<span class="tip">{tip}</span></div>')
@@ -152,7 +154,7 @@ def render(runs):
                 'A primeira entra quando o <code>flow</code> chega ao ponto de registro.</p>')
     else:
         last = runs[-1]
-        ins = [inputs(r) for r in runs if inputs(r) is not None] or [0]
+        ins = [inputs(r) for r in runs if inputs(r) is not None]
         stops = [s for r in runs for s in r.get("stops") or []]
         avoid = sum(1 for s in stops if s.get("avoidable_in_spec"))
         hours = [r["hours_to_draft_pr_green_ci"] for r in runs if r.get("hours_to_draft_pr_green_ci") is not None]
@@ -165,7 +167,7 @@ def render(runs):
 <p>Cada barra é uma rodada do kit: quantas vezes o agente parou esperando o dono entre a aprovação do plano e o fim da review. Quanto menos, melhor.</p>
 <div class="figs">
 <div class="fig key"><b>{v}</b>inputs na última rodada</div>
-<div class="fig"><b>{num(statistics.median(ins))}</b>mediana de inputs</div>
+<div class="fig"><b>{num(statistics.median(ins)) if ins else "—"}</b>mediana de inputs</div>
 <div class="fig"><b>{avoid} de {len(stops)}</b>paradas evitáveis na spec</div>
 <div class="fig"><b>{num(round(statistics.median(hours), 2)) if hours else "—"}</b>horas até o PR com CI verde (mediana)</div>
 </div>

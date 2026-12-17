@@ -49,7 +49,39 @@ import json, sys
 d = json.load(open(sys.argv[1])); d[0]["comments"][1].pop("created_at"); print(json.dumps(d))
 PY
 python3 "$rr" derive "$tmp/in4.json" --track standard 2>"$tmp/err" >/dev/null
-grep -q "1 event(s) without a usable created_at dropped" "$tmp/err" || fail "derive: dropped event was silent"
+grep -q "1 event(s) dropped" "$tmp/err" || fail "derive: dropped event was silent"
+# an intake event days before flow is not this run: hours from classification, intake not in skills_used
+python3 - "$tmp/in.json" > "$tmp/in5.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d[0]["comments"].insert(0, {"body": "<!-- sdd-kit:event v1 -->\nkit: 0.3.3 · cmd: intake · state: captured · track: none · proposed: none · confirmed: none", "created_at": "2026-12-10T10:00:00Z"})
+print(json.dumps(d))
+PY
+python3 "$rr" derive "$tmp/in5.json" --track standard --ci-green-at 2026-12-17T14:00:00Z 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin)
+assert d['hours_to_draft_pr_green_ci']==4.0, d; assert 'sdd-kit:intake' not in d['skills_used'], d" || fail "derive: run window does not start at classification"
+# trivial without a card: pr first, held flow and build after it -> hours from pr, nothing skipped
+cat > "$tmp/triv.json" <<JSON
+[{"card":"pr-7","comments":[
+ {"body":"<!-- sdd-kit:event v1 -->\\nkit: 0.3.3 · cmd: pr · state: in_review · track: trivial · proposed: trivial · confirmed: trivial","created_at":"2026-12-17T12:00:00Z"},
+ {"body":"<!-- sdd-kit:event v1 -->\\nkit: 0.3.3 · cmd: flow · state: captured · track: trivial · proposed: trivial · confirmed: trivial","created_at":"2026-12-17T12:00:10Z"},
+ {"body":"<!-- sdd-kit:event v1 -->\\nkit: 0.3.3 · cmd: build · state: in_progress · track: trivial · proposed: trivial · confirmed: trivial","created_at":"2026-12-17T12:00:20Z"}]}]
+JSON
+python3 "$rr" derive "$tmp/triv.json" --track trivial --ci-green-at 2026-12-17T12:30:00Z 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin)
+assert d['hours_to_draft_pr_green_ci']==0.5, d; assert d['skills_skipped']==[], d" || fail "derive: trivial without a card"
+# calibration: local -> the review outcome comes from the local jsonl
+python3 - "$tmp/in3.json" > "$tmp/in6.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d[0]["comments"].append({"body": "<!-- sdd-kit:event v1 -->\nkit: 0.3.3 · cmd: review · state: in_review · track: standard · proposed: standard · confirmed: standard", "created_at": "2026-12-17T14:00:00Z"})
+print(json.dumps(d))
+PY
+echo '{"card":"pr-9","ts":"2026-12-17T14:00:01Z","outcome":{"review_blocker":0,"owner_inputs":3}}' > "$tmp/local.jsonl"
+python3 "$rr" derive "$tmp/in6.json" --track standard --jsonl "$tmp/local.jsonl" 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin)
+assert d['owner_inputs_after_approval']==3, d; assert 'sdd-kit:review' in d['skills_used'], d" || fail "derive --jsonl"
+# no event at all -> exit 1, never a normal-looking empty result
+echo '[{"card":"pr-1","comments":[{"body":"hi","created_at":"2026-12-17T10:00:00Z"}]}]' > "$tmp/none.json"
+set +e; python3 "$rr" derive "$tmp/none.json" --track standard 2>/dev/null; rc=$?; set -e
+[ "$rc" = 1 ] || fail "derive without events: exit $rc, want 1"
 echo "PASS: run-record derive"
 
 # 2. append: a valid line goes in; the file then has exactly that line.
@@ -75,7 +107,8 @@ refused() { # refused <name> <line file>
   [ "$rc" = 2 ] || fail "$1: exit $rc, want 2"
   cmp -s "$dir/runs.jsonl" "$tmp/before" || fail "$1: runs.jsonl changed"
 }
-refused "repeated run_id" "$tmp/ok.json"
+line "$tmp/ok.json" 'card="c-dup"' > "$tmp/l0.json"; refused "repeated run_id" "$tmp/l0.json"
+grep -q "run_id .* already recorded" "$tmp/err" || fail "repeated run_id: wrong reason"
 line "$tmp/ok.json" 'run_id="b"' 'card="c-b"' 'track="sideways"' > "$tmp/l1.json"; refused "schema" "$tmp/l1.json"
 line "$tmp/ok.json" 'run_id="c"' 'card="c-c"' 'owner_inputs_after_approval=2' > "$tmp/l2.json"; refused "stops count" "$tmp/l2.json"
 line "$tmp/ok.json" 'run_id="d"' 'card="c-d"' 'title="Portal da ACME Corp"' > "$tmp/l3.json"; refused "denylist" "$tmp/l3.json"
@@ -83,7 +116,12 @@ line "$tmp/ok.json" 'run_id="2026-12-17-acme-corp"' 'card="c-e"' > "$tmp/l5.json
 echo "not json" > "$tmp/l4.json"; refused "not JSON" "$tmp/l4.json"
 grep -q "denylisted" "$tmp/err" && fail "not-JSON refusal reported a denylist hit"
 line "$tmp/ok.json" 'run_id="f"' > "$tmp/l6.json"; refused "same card" "$tmp/l6.json"
-grep -q "already recorded" "$tmp/err" || fail "same card: wrong reason"
+grep -q "card .* already recorded" "$tmp/err" || fail "same card: wrong reason"
+# a denylist term matches inside longer words too, as in the gate's grep -F (deliberate)
+printf 'art\n' > "$tmp/deny2.txt"
+line "$tmp/ok.json" 'run_id="h"' 'card="c-h"' 'title="Partial fix"' > "$tmp/l8.json"
+set +e; python3 "$rr" append "$tmp/l8.json" --dir "$dir" --denylist "$tmp/deny2.txt" 2>/dev/null; rc=$?; set -e
+[ "$rc" = 2 ] || fail "denylist substring: exit $rc, want 2 (same rule as the gate)"
 echo "PASS: run-record refusals (repeated id, same card, schema, stops count, denylist, not JSON)"
 
 # 3b. Environment problems exit 1, not 2; a missing default denylist is said, not silent.
@@ -95,9 +133,19 @@ set -e
 [ "$rc1" = 1 ] || fail "explicit missing denylist: exit $rc1, want 1"
 [ "$rc2" = 1 ] || fail "missing schema: exit $rc2, want 1"
 cmp -s "$dir/runs.jsonl" "$tmp/before" || fail "environment failure wrote a line"
-XDG_CONFIG_HOME="$tmp/xdg" python3 "$rr" append "$tmp/l7.json" --dir "$dir" 2>"$tmp/err" >/dev/null || fail "append without denylist file"
+env -u SDD_KIT_DENYLIST XDG_CONFIG_HOME="$tmp/xdg" python3 "$rr" append "$tmp/l7.json" --dir "$dir" 2>"$tmp/err" >/dev/null || fail "append without denylist file"
 grep -q "not checked" "$tmp/err" || fail "missing default denylist was silent"
-echo "PASS: run-record environment (exit 1, denylist absence said)"
+# default dir under XDG_CONFIG_HOME; SDD_KIT_DENYLIST naming a missing file -> exit 1; corrupt runs file -> exit 1
+line "$tmp/ok.json" 'run_id="i"' 'card="c-i"' > "$tmp/l9.json"
+env -u SDD_KIT_METRICS_DIR XDG_CONFIG_HOME="$tmp/xdg2" SDD_KIT_DENYLIST="$deny" python3 "$rr" append "$tmp/l9.json" >/dev/null 2>&1 || fail "append to the default dir"
+[ -s "$tmp/xdg2/sdd-kit/metrics/runs.jsonl" ] || fail "default dir is not XDG_CONFIG_HOME/sdd-kit/metrics"
+set +e; SDD_KIT_DENYLIST="$tmp/missing.txt" python3 "$rr" append "$tmp/l9.json" --dir "$tmp/m3" 2>/dev/null; rc=$?; set -e
+[ "$rc" = 1 ] || fail "SDD_KIT_DENYLIST missing: exit $rc, want 1"
+mkdir -p "$tmp/bad"; printf 'garbage\n' > "$tmp/bad/runs.jsonl"; cp "$tmp/bad/runs.jsonl" "$tmp/bad.before"
+set +e; python3 "$rr" append "$tmp/l9.json" --dir "$tmp/bad" --denylist "$deny" 2>/dev/null; rc=$?; set -e
+[ "$rc" = 1 ] || fail "corrupt runs.jsonl: exit $rc, want 1"
+cmp -s "$tmp/bad/runs.jsonl" "$tmp/bad.before" || fail "corrupt runs.jsonl changed"
+echo "PASS: run-record environment (exit 1, default dir, denylist absence said)"
 
 # 4. STAGES stays in step with reference/tracks.md: every stage it names appears in that track's row.
 python3 - "$rr" "$root/plugins/sdd-kit/reference/tracks.md" <<'PY' || fail "STAGES drifted from tracks.md"

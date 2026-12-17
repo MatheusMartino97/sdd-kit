@@ -1,0 +1,5 @@
+# Invalid: unknown key under quality.
+version: 1
+quality:
+  page: x
+  color: red

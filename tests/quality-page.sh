@@ -71,3 +71,17 @@ enum = json.load(open(sys.argv[2]))["properties"]["stops"]["items"]["properties"
 assert sorted(m.CAUSES) == sorted(enum), (sorted(m.CAUSES), sorted(enum))
 PY
 echo "PASS: quality-page causes match the schema"
+
+# 4. A line without owner_inputs: noted, drawn as "no data", left out of the median; section headings present.
+python3 - "$root/schema/examples/run.json" > "$tmp/gap.jsonl" <<'PY'
+import json, sys
+a = json.load(open(sys.argv[1])); b = dict(a, run_id="sem-dado"); b.pop("owner_inputs_after_approval")
+print(json.dumps(b))
+PY
+python3 "$qp" "$tmp/gap.jsonl" -o "$tmp/out.html" 2>"$tmp/err"
+grep -q "has no owner_inputs_after_approval" "$tmp/err" || fail "missing owner_inputs not noted"
+has "no-data mark" 'class="none"'; has "median without data" "<b>—</b>mediana de inputs"
+grep -q 'class="zero"' "$tmp/out.html" && fail "missing owner_inputs drawn as the target 0"
+python3 "$qp" "$tmp/runs.jsonl" -o "$tmp/out.html" 2>/dev/null
+for h in "Inputs do dono depois da aprovação, por rodada" "Paradas por causa" "Spec, review e skills" "Todas as rodadas"; do has "heading" "<h2>$h</h2>"; done
+echo "PASS: quality-page missing inputs and headings"
