@@ -39,3 +39,12 @@ has "empty" "Nenhuma rodada registrada ainda"
 : > "$tmp/empty.jsonl"; python3 "$qp" "$tmp/empty.jsonl" -o "$tmp/out.html"
 has "empty file" "Nenhuma rodada registrada ainda"
 echo "PASS: quality-page empty"
+
+# 3. Every stop cause of the schema has a label on the page, and no label is for an unknown cause.
+python3 - "$qp" "$root/schema/run.schema.json" <<'PY' || fail "CAUSES drifted from the schema enum"
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("qp", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+enum = json.load(open(sys.argv[2]))["properties"]["stops"]["items"]["properties"]["cause"]["enum"]
+assert sorted(m.CAUSES) == sorted(enum), (sorted(m.CAUSES), sorted(enum))
+PY
+echo "PASS: quality-page causes match the schema"

@@ -58,3 +58,15 @@ line "$tmp/ok.json" 'run_id="d"' 'title="Portal da ACME Corp"' > "$tmp/l3.json";
 echo "not json" > "$tmp/l4.json"; refused "not JSON" "$tmp/l4.json"
 grep -q "denylisted" "$tmp/err" && fail "not-JSON refusal reported a denylist hit"
 echo "PASS: run-record refusals (repeated id, schema, stops count, denylist, not JSON)"
+
+# 4. STAGES stays in step with reference/tracks.md: every stage it names appears in that track's row.
+python3 - "$rr" "$root/plugins/sdd-kit/reference/tracks.md" <<'PY' || fail "STAGES drifted from tracks.md"
+import importlib.util, re, sys
+spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); m = importlib.util.module_from_spec(spec)
+sys.path.insert(0, sys.argv[1].rsplit("/", 1)[0]); spec.loader.exec_module(m)
+rows = {r.group(1): r.group(2) for r in re.finditer(r"^\| `(\w+)` \|[^|]*\|[^|]*\|[^|]*\| (.+?) \|$", open(sys.argv[2]).read(), re.M)}
+for track, stages in m.STAGES.items():
+    for s in stages[1:]:  # flow classifies every track; the rows list the stages after it
+        assert s in rows[track], (track, s)
+PY
+echo "PASS: run-record stages match tracks.md"

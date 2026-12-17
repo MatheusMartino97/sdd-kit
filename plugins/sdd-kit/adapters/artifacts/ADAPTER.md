@@ -7,13 +7,13 @@
 
 ## Declaration
 
-`db: {rules: [{path: "", read: "owner", write: "owner"}]}` (only the owner reads or writes). Order: first publish, then `declare_capabilities`; later republishes keep it. A page without marks (the quality page of `flow`, 4b) declares nothing: `publish_page` skips `declare_capabilities`.
+`db: {rules: [{path: "", read: "owner", write: "owner"}]}` (only the owner reads or writes). Order: first publish, then `declare_capabilities`; later republishes keep it. A page without marks declares nothing.
 
 ## Operations
 
 | Operation | Implementation | Output |
 |---|---|---|
-| `publish_page` | write the HTML to a temp file outside the repo; `publish_files` with title and icon; then `declare_capabilities` as above | `{url, version, slug}`; store `slug` in the user config `week.page` |
+| `publish_page` | write the HTML to a temp file outside the repo; `publish_files` with title and icon; then, only for a page with marks, `declare_capabilities` as above | `{url, version, slug}`; the caller stores `slug` in its user config key (`week.page`, `quality.page`) |
 | `update_page` | `get_artifact(slug)` for the live version; `publish_files` with `slug` and `base_version`. Conflict -> re-read and retry once | `{url, version}` |
 | `read_page_state` | `db_list(slug, "marks")` | `{<card id>: {done: bool, at}}` |
 

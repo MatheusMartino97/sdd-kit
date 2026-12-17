@@ -18,14 +18,15 @@ holding a term of the denylist, and only then appends the line to <dir>/runs.jso
 Exit codes: 0 written, 2 refused (nothing written, reason on stderr), 1 usage or I/O error.
 Stdlib only.
 """
-import argparse, json, os, subprocess, sys, tempfile
+import argparse, json, os, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from calibration import events_from_comments, merge_jsonl, ts  # noqa: E402
+from calibration import events_from_comments, merge_jsonl, ts, ts_key  # noqa: E402
 
-# Stages each track runs up to its record point (tracks.md); qa only applies when the UI changed,
+# Stages each track runs up to its record point (reference/tracks.md; tests/run-record.sh checks the
+# names against it); qa only applies when the UI changed,
 # so it is never counted as skipped.
 STAGES = {
     "trivial": ["flow", "build", "pr"],
@@ -59,13 +60,10 @@ def derive(args):
     events = events_from_comments(cards, stats)
     if args.jsonl:
         merge_jsonl(events, Path(args.jsonl).read_text())
-    events = sorted((e for e in events if "state" in e and e.get("ts")), key=lambda e: ts(e["ts"]))
+    events = sorted((e for e in events if "state" in e and ts_key(e.get("ts")) != float("-inf")),
+                    key=lambda e: ts_key(e["ts"]))
     classified = [e for e in events if e["confirmed"] != "none"]
-    used = []
-    for e in events:
-        name = "sdd-kit:" + e["cmd"]
-        if name not in used:
-            used.append(name)
+    used = list(dict.fromkeys("sdd-kit:" + e["cmd"] for e in events))
     skipped = ["sdd-kit:" + s for s in STAGES[args.track] if "sdd-kit:" + s not in used]
     hours = None
     if classified:
@@ -98,22 +96,8 @@ def append(args):
         refuse(f"{args.line} is not readable JSON ({e.__class__.__name__})")
     if not isinstance(line, dict):
         refuse("the line is not a JSON object")
-    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
-        json.dump(line, f)
-        tmp = f.name
-    try:
-        r = subprocess.run(CHECK + ["--schemafile", str(args.schema), tmp], capture_output=True, text=True)
-    except FileNotFoundError:
-        print("run-record: uvx not found (requirement uv)", file=sys.stderr)
-        sys.exit(1)
-    finally:
-        os.unlink(tmp)
-    if r.returncode != 0:
-        refuse("line does not match the schema:\n" + (r.stdout + r.stderr).strip())
-    if len(line["stops"]) != line["owner_inputs_after_approval"]:
-        refuse(f"stops has {len(line['stops'])} entries but owner_inputs_after_approval is "
-               f"{line['owner_inputs_after_approval']}: one stop per owner input")
-    if denylisted(line["title"], args.denylist):
+    # Cheap local refusals first; the schema check starts a process.
+    if isinstance(line.get("title"), str) and denylisted(line["title"], args.denylist):
         refuse("title holds a denylisted term; write it without client or project names")
     runs = args.dir / "runs.jsonl"
     if runs.exists():
@@ -124,8 +108,18 @@ def append(args):
                 old = json.loads(raw)
             except json.JSONDecodeError:
                 refuse(f"{runs} line {n} is not JSON; fix the file before appending")
-            if isinstance(old, dict) and old.get("run_id") == line["run_id"]:
+            if isinstance(old, dict) and old.get("run_id") == line.get("run_id"):
                 refuse(f"run_id {line['run_id']} is already recorded (line {n}); lines are never edited")
+    try:
+        r = subprocess.run(CHECK + ["--schemafile", str(args.schema), args.line], capture_output=True, text=True)
+    except FileNotFoundError:
+        print("run-record: uvx not found (requirement uv)", file=sys.stderr)
+        sys.exit(1)
+    if r.returncode != 0:
+        refuse("line does not match the schema:\n" + (r.stdout + r.stderr).strip())
+    if len(line["stops"]) != line["owner_inputs_after_approval"]:
+        refuse(f"stops has {len(line['stops'])} entries but owner_inputs_after_approval is "
+               f"{line['owner_inputs_after_approval']}: one stop per owner input")
     args.dir.mkdir(parents=True, exist_ok=True)
     with runs.open("a") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")
