@@ -80,7 +80,8 @@ Optional lines, only when they apply:
 ```
 change: {from: <track>, to: <track>, reason: size|risk_area|unknown|scope_change|user_choice}
 (a `canceled` event carries `reason:` from the same enum, plus `moved_upstream` (intake) and `children_canceled` (parent close); never free text)
-outcome: {review_blocker: <n>, rework: <n>, test_env_bug: <n>}
+outcome: {review_blocker: <n>, rework: <n>, test_env_bug: <n>, owner_inputs: <n>}
+(`owner_inputs` is written only by the full-mode review, as a count or `unknown`; an event without it, or with `unknown`, is not measured, never zero; in `standard` the newest review event decides, so a newer review without it is not measured either, unless the event right before it got the key from a local line that is closer in time to this review than to that event (written just before the comment); a `standard` card shipped with no review (state delivered, accepted or released, or an `approved` line) is not measured)
 owner: {branch: <branch>, session: <session id or "user">, since: <ISO-8601>}
 blocked_from: <kit_state>
 approved: <head sha>

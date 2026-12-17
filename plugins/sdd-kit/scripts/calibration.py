@@ -20,6 +20,7 @@ from datetime import datetime
 MARK = "<!-- sdd-kit:event v1 -->"
 FIRST = re.compile(r"kit: (?P<kit>\S+) · cmd: (?P<cmd>.+?) · state: (?P<state>\S+) · track: (?P<track>\S+) · proposed: (?P<proposed>\S+) · confirmed: (?P<confirmed>\S+)")
 KV = re.compile(r"(\w+): ([^,}]+)")
+COUNT = re.compile(r"[0-9]{1,9}")
 REASONS = {"size", "risk_area", "unknown", "scope_change", "user_choice"}
 MERGED_KEYS = ("change", "outcome", "approved")
 
@@ -33,19 +34,23 @@ def parse_map(line):
     return {k: v.strip() for k, v in KV.findall(inner)}
 
 
-def to_int(v, where):
-    try:
+def to_int(v, where, key, unknown=0):
+    """A count: an int from 0 to 999999999, or a string of 1 to 9 ASCII digits; anything else is `unknown`."""
+    if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 999_999_999:  # same bound as COUNT
+        return v
+    if isinstance(v, str) and COUNT.fullmatch(v.strip()):
         return int(v)
-    except (TypeError, ValueError):
-        warn(f"{where}: outcome value {v!r} is not an integer, counted as 0")
-        return 0
+    if not (key == "owner_inputs" and v == "unknown"):  # `unknown` is the review's typed marker
+        warn(f"{where}: outcome {key} {v!r} is not a count, " + ("value unknown" if unknown is None else f"counted as {unknown}"))
+    return unknown
 
 
 def clean_outcome(o, where):
     if not isinstance(o, dict):
         warn(f"{where}: outcome is not a mapping, ignored")
         return {}
-    return {k: to_int(v, where) for k, v in o.items()}
+    # owner_inputs: unknown is not zero (its target is 0), so a bad value leaves the card unmeasured
+    return {k: to_int(v, where, k, None if k == "owner_inputs" else 0) for k, v in o.items()}
 
 
 def events_from_comments(cards, stats):
@@ -120,6 +125,7 @@ def merge_jsonl(events, raw):
             warn(f"{where}: no change, outcome or approved; skipped")
             continue
         frag = {}
+        has_count = False  # this local line carries owner_inputs
         if "change" in rec:
             ch = rec["change"]
             if not isinstance(ch, dict):
@@ -127,18 +133,21 @@ def merge_jsonl(events, raw):
             frag["change"] = {k: str(v) for k, v in ch.items()} if isinstance(ch, dict) else {}
         if "outcome" in rec:
             frag["outcome"] = clean_outcome(rec["outcome"], where)
+            has_count = "owner_inputs" in frag["outcome"]
         if "approved" in rec:
             frag["approved"] = rec["approved"]
         card = str(rec["card"])
         t = ts_key(rec["ts"])
         before = [e for e in by_card.get(card, []) if "state" in e and ts_key(e.get("ts")) <= t]
-        if before:
-            target = max(before, key=lambda e: ts_key(e.get("ts")))
+        target = max(before, key=lambda e: ts_key(e.get("ts"))) if before else None
+        # a count from a local line: keep the line's ts and the ts of the event it landed after
+        local = {"_local": t, "_local_prev": ts_key(target.get("ts")) if target else t} if has_count else {}
+        if target:
             if not any(k in target for k in frag):
-                target.update(frag)
+                target.update(frag, **local)
                 continue
             warn(f"{where}: the matching event of card {card} already has these lines; kept as a separate event")
-        ev = dict(frag, card=card, ts=rec["ts"])
+        ev = dict(frag, card=card, ts=rec["ts"], **local)
         events.append(ev)
         by_card.setdefault(card, []).append(ev)
     return events
@@ -150,6 +159,8 @@ def summarize(events, stats):
         by_card.setdefault(e["card"], []).append(e)
     cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
+    unmeasured = {}  # track -> cards whose newest review has owner_inputs unknown, invalid or missing, or shipped standard cards with no review
+    owner_inputs = {}  # track -> per-card value, only cards with an owner_inputs key (unknown is not zero)
     for card, evs in by_card.items():
         evs.sort(key=lambda e: ts_key(e.get("ts")))
         ci = next((i for i, e in enumerate(evs) if e.get("confirmed", "none") != "none"), None)
@@ -177,6 +188,25 @@ def summarize(events, stats):
             rework += o.get("rework", 0)
             bugs += o.get("test_env_bug", 0)
         mid_work += moved
+        # cumulative since plan approval: the newest review event (or event carrying the key) wins;
+        # in standard, where the full review must write it, a newest review without the key is unknown, never an older count
+        keyed = lambda e: "owner_inputs" in (e.get("outcome") or {})
+        src = [e for e in evs if keyed(e) or (track == "standard" and e.get("cmd") == "review")]
+        # a key-less review right after an event keyed by a local jsonl line keeps that value when the line is closer
+        # in time to that review than to the event it was merged into (written just before the comment)
+        while (len(src) > 1 and not keyed(src[-1]) and keyed(src[-2]) and "_local" in src[-2]
+               and ts_key(src[-1].get("ts")) - src[-2]["_local"] < src[-2]["_local"] - src[-2]["_local_prev"]):
+            src.pop()
+        last = src[-1] if src else {}
+        newest = (last.get("outcome") or {}).get("owner_inputs")
+        shipped = any(e.get("state") in ("delivered", "accepted", "released") or "approved" in e for e in evs)
+        if newest is not None:
+            owner_inputs.setdefault(track, []).append(newest)
+        elif src or (track == "standard" and shipped):
+            unmeasured[track] = unmeasured.get(track, 0) + 1
+            cause = "no review event" if not src else "key missing" if not keyed(last) else "unknown or invalid"
+            at = f" (event {last.get('cmd', 'jsonl')} at {last.get('ts')})" if src else ""
+            warn(f"card {card}: owner_inputs {cause}{at}; card not measured")
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
@@ -199,7 +229,11 @@ def summarize(events, stats):
         "test_env_bugs": bugs,
         "bug_rate_pct": pct(bugs),
         "median_lead_time_hours_by_track": {t: round(statistics.median(v), 1) for t, v in lead.items()},
-        "targets": {"confirmed_without_change_pct": ">= 80", "reclassified_mid_work_pct": "<= 15", "bug_rate_pct": "<= 10"},
+        "owner_inputs_by_track": {t: sum(v) for t, v in owner_inputs.items()},
+        "median_owner_inputs_by_track": {t: statistics.median(v) for t, v in owner_inputs.items()},
+        "owner_inputs_measured_cards": sum(len(v) for v in owner_inputs.values()),
+        "owner_inputs_unmeasured_by_track": unmeasured,
+        "targets": {"confirmed_without_change_pct": ">= 80", "reclassified_mid_work_pct": "<= 15", "bug_rate_pct": "<= 10", "median_owner_inputs_by_track": "== 0"},
     }
 
 

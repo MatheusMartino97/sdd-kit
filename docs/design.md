@@ -177,6 +177,7 @@ outcome: {review_blocker: 0, rework: 0, test_env_bug: 0}
 - `reason` é enum: `size`, `risk_area`, `unknown`, `scope_change`, `user_choice`; num cancelamento valem também `moved_upstream` e `children_canceled` (v2.2). Sem texto livre, sem nome de pessoa.
 - Destino por `calibration` (11.1): `card_comment` (padrão, D21) ou `local` (`~/.local/share/sdd-kit/calibration/<projeto>.jsonl`) para tracker compartilhado com cliente ou público; `off` desliga.
 - Comparar projetos: só o resumo numérico sai da ferramenta, nunca texto do card.
+- `owner_inputs` (0.4.0): paradas que esperaram o dono entre a aprovação do plano e o fim da review, menos a aprovação do merge. Só a review completa escreve; é cumulativo, então vale o evento mais novo do card. Contagem desconhecida (corpo do PR sem a lista de paradas) vira `owner_inputs: unknown`. Em `standard` decide a review mais nova: sem a chave ou com `unknown` o card fica sem medida, nunca zero, e um card `standard` entregue sem review também (estado `delivered`, `accepted` ou `released`, ou linha `approved`). Exceção: uma review sem a chave logo depois de um evento que recebeu a chave de uma linha local mantém aquele valor quando a linha está mais perto, no tempo, dessa review do que do evento em que caiu (foi gravada um pouco antes do comentário). Nas outras trilhas vale o evento mais novo que tem a chave.
 - Bug achado no ambiente de teste depois do aceite: volta o card a `in_progress` e soma `test_env_bug`. Depois de `released`: card novo `fix` ligado (`relates`) e evento no card original.
 
 ## 5. Estados
@@ -298,7 +299,16 @@ Reprodução (passos), resultado esperado, resultado atual, critério de aceite 
 
 ### 7.2 Plano curto (`standard`)
 
-Objetivo (1 linha), arquivos que mudam, passos (≤ 7), testes novos, riscos, como verificar. Passou de 7 passos ou de um contexto: propõe `architecture`.
+Objetivo (1 linha), arquivos que mudam, fatos conferidos, resultados das escritas, princípios, contrato de autonomia, passos (≤ 7), testes novos, riscos, como verificar. Passou de 7 passos ou de um contexto: propõe `architecture`.
+
+Desde a 0.4.0, quatro seções tiram do build as paradas evitáveis (primeira rodada real):
+
+- Fatos conferidos: toda frase sobre o código com "sempre", "nunca", "só", "a última chamada" ou "quando executa" leva `arquivo:linha` no SHA da base; a que o código desmente é corrigida antes da aprovação.
+- Resultados das escritas: para cada escrita ou gatilho, todos os resultados do domínio, qual conta como feito, o marcador tipado e quem mais o lê.
+- Princípios: os padrões de `reference/default-principles.md` valem sem listar; a seção só nomeia exceções.
+- Contrato de autonomia: o que o agente faz sozinho e quando para. Fica no texto com hash, então é aprovado junto com o plano.
+
+No build de `standard`, cada passo vira um commit revisado por um subagente de contexto limpo; o gate roda uma vez, no fim.
 
 ### 7.3 Gate
 
@@ -884,6 +894,7 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 | Bug no ambiente de teste ou em produção por card | eventos | ≤ 10% |
 | Lead time mediano por trilha (`in_progress` → `released`) | eventos | registrado; não piorar entre retros |
 | Cliques de confirmação por card | eventos | ≤ 1 por etapa que pede decisão |
+| Paradas que esperaram o dono depois do plano aprovado (`owner_inputs`, mediana por trilha) | eventos | 0 |
 
 ## 20. Questões em aberto
 

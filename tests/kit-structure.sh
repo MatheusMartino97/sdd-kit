@@ -103,5 +103,46 @@ grep -qF "A page without marks declares nothing" plugins/sdd-kit/adapters/artifa
 for f in plugins/sdd-kit/scripts/run-record.py plugins/sdd-kit/scripts/quality-page.py; do [ -f "$f" ] || gaps="$gaps $f"; done
 if [ -z "$gaps" ]; then echo "PASS: kit-structure run record (flow 4b)"
 else bad "run record missing in flow or scripts:$gaps"; fi
+# ---- 10. spec rules (first real round): the short plan carries the fact audit, the results table,
+#         the principles and the autonomy contract; build reviews each commit and runs the gate once
+d=plugins/sdd-kit/skills/design/SKILL.md; b=plugins/sdd-kit/skills/build/SKILL.md; r=plugins/sdd-kit/skills/review/SKILL.md
+pr=plugins/sdd-kit/reference/default-principles.md
+gaps=""
+for sec in "## Fatos conferidos" "## Resultados das escritas" "## Princípios" "## Contrato de autonomia"; do
+  grep -qF "$sec" "$d" || gaps="$gaps design:'$sec'"
+done
+for w in '"always"' '"never"' '"only"' '"the last call"' '"when it runs"' '"sempre"' '"nunca"' '"só"' '"a última chamada"' '"quando executa"'; do
+  grep -qF "$w" "$d" || gaps="$gaps design:$w"
+done
+for col in "Resultado" "Conta como feito" "Marcador tipado" "Quem mais lê"; do
+  grep -qF "| $col |" "$d" || gaps="$gaps design:column'$col'"
+done
+grep -qF "is not shown for approval" "$d" || gaps="$gaps design:refusal"
+grep -qE '^1\. Only what the action did counts\.' "$pr" 2>/dev/null || gaps="$gaps $pr:principle-1"
+for f in "$d" "$b" "$r"; do grep -qF "reference/default-principles.md" "$f" || gaps="$gaps $f:principles"; done
+grep -qF "Contrato de autonomia" "$b" || gaps="$gaps build:contract"
+grep -qF "You review one commit of an sdd-kit build" "$b" || gaps="$gaps build:per-commit-review"
+grep -qF "ONE new subagent with a fresh context. Give it only:" "$b" || gaps="$gaps build:clean-context"
+grep -qF "A sentence the code contradicts is fixed before asking for approval" plugins/sdd-kit/skills/design/SKILL.md || gaps="$gaps design:contradicted-sentence"
+grep -qF "never asked" "$b" || gaps="$gaps build:principles-never-asked"
+grep -qF "Post-incident review card (no \`plan-approved\` comment, so no window): write \`owner_inputs: unknown\`" "$r" || gaps="$gaps review:post-incident-unknown"
+grep -qF "the plan's approved exceptions to them" "$b" || gaps="$gaps build:exceptions-to-reviewer"
+grep -qF "or whose results table lacks a row for a result of the domain" plugins/sdd-kit/skills/design/SKILL.md || gaps="$gaps design:row-per-result"
+grep -qF "never replace it, keeping the lines review added there" plugins/sdd-kit/skills/pr/SKILL.md || gaps="$gaps pr:append-stops"
+grep -qF "owner_inputs_unmeasured_by_track" plugins/sdd-kit/skills/retro/SKILL.md || gaps="$gaps retro:unmeasured"
+grep -qF "Once, after the last step (not per commit)" "$b" || gaps="$gaps build:gate-once"
+grep -qF "one commit per plan step" "$b" || gaps="$gaps build:commit-per-step"
+grep -qF "Stop and ask only on one of its stop conditions" "$b" || gaps="$gaps build:stops-only-by-contract"
+grep -qF "UNREVIEWED" "$b" || gaps="$gaps build:unreviewed"
+grep -qF "owner_inputs: <n>}" "$r" || gaps="$gaps review:owner_inputs-in-event"
+grep -qF "write \`owner_inputs: unknown\` (never 0," "$r" || gaps="$gaps review:owner_inputs-unknown"
+grep -qF "never create that section here" "$r" || gaps="$gaps review:no-autonomia-from-review"
+p_=plugins/sdd-kit/skills/pr/SKILL.md
+grep -qF "## Autonomia (standard)" "$p_" || gaps="$gaps pr:autonomia"
+grep -qF '"paradas: desconhecido", never "nenhuma parada"' "$p_" || gaps="$gaps pr:unknown-stops"
+grep -qF "owner_inputs_measured_cards" plugins/sdd-kit/skills/retro/SKILL.md || gaps="$gaps retro:owner_inputs"
+grep -qF "owner_inputs: <n>}" plugins/sdd-kit/adapters/CONTRACT.md || gaps="$gaps CONTRACT:owner_inputs"
+if [ -z "$gaps" ]; then echo "PASS: kit-structure spec rules (plan sections, principles, autonomy, per-commit review)"
+else bad "spec rules gaps:$gaps"; fi
 
 [ "$errors" = 0 ] || { echo "kit-structure: $errors check(s) failed"; exit 1; }

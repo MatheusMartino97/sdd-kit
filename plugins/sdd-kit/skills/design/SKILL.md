@@ -32,6 +32,17 @@ In the output language, exactly these sections:
 <uma linha>
 ## Arquivos que mudam
 - <caminho> · <o que muda>
+## Fatos conferidos
+- "<frase do plano>" · <arquivo:linha no SHA da base> · confere | corrigido: <como>
+## Resultados das escritas
+| Escrita ou gatilho | Resultado | Conta como feito | Marcador tipado | Quem mais lê |
+|---|---|---|---|---|
+| <escrita> | <um resultado do domínio> | sim / não | <marcador> | <leitor> |
+## Princípios
+- Padrão do kit (`<plugin root>/reference/default-principles.md`)<, exceto: ...>
+## Contrato de autonomia
+- Sozinho: <o que o agente faz sem perguntar>
+- Para e pergunta: <condições de parada>
 ## Passos
 1. <passo verificável> · critérios: <números dos critérios do card que ele atende>
 ## Testes novos
@@ -46,6 +57,11 @@ Rules:
 - At most 7 steps. Every acceptance criterion of the card is covered by at least one step and one new test (or an existing test named as proof).
 - Nothing outside the card's scope; extra findings become new card proposals at the end.
 - Name every `risk_areas` match and every "ask before" item the plan touches.
+- Fact audit: every sentence of the plan or the card that claims how the code behaves with "always", "never", "only", "the last call" or "when it runs" (and their equivalents in the output language: "sempre", "nunca", "só", "a última chamada", "quando executa") gets a `Fatos conferidos` line with `file:line` at the base SHA. A sentence the code contradicts is fixed before asking for approval. None: the section says `nenhuma`.
+- Results table: one row per result of the domain for each write or trigger the plan adds or changes (success, each failure, unknown, absent), with which one counts as done, the typed marker it leaves and who else reads that marker. No write or trigger: `nenhuma`.
+- Principles: the defaults of `<plugin root>/reference/default-principles.md` hold without listing them; the section names only exceptions, each approved with the plan.
+- Autonomy contract: what the agent does alone during build and review, and every condition that stops it. It always includes the "always ask" items of tracks.md, a plan that no longer holds, an unplanned risk area, the size alarm, and the stops `sdd-kit:build` defines (same check failing 3 times, a security finding outside scope, the owner check before push, a commit left unreviewed). It is approved with the plan (it sits inside the hashed text).
+- A plan missing any of these sections, or whose results table lacks a row for a result of the domain, is not shown for approval: complete it first.
 
 ### 3. Alarms
 

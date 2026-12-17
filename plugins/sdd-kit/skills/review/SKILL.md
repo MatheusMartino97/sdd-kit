@@ -53,7 +53,7 @@ No style comments, no design axis. End with READY or BLOCKED.
 1. `pr_status`: record `head_sha`. Guard: gate green on that head (build or pr ran it on this SHA; else stop and say so). The whole review is about that SHA; a push during the review restarts it.
 2. `list_pr_comments`: earlier findings and answers, so nothing already raised and answered is reported as new.
 3. Card text as in light mode (PR-only mode: card section only). Approved plan: the newest `sdd-kit:plan v1` comment on the card whose `sdd-kit:plan-approved` hash matches (design skill); none -> say so and stop (`standard` needs an approved plan).
-4. Rules: the repo instruction file plus those in the touched folders, and the ADRs or specs the card or plan cites (paths).
+4. Rules: the repo instruction file plus those in the touched folders, the ADRs or specs the card or plan cites, and `<plugin root>/reference/default-principles.md` (paths); the approved plan's exceptions to those principles hold too, without asking the user.
 5. Merge base against the PR's real base branch; `git diff <merge-base>..<head sha>` to a scratch file outside the repo.
 6. Two detached worktrees from the head, outside the user's checkout: `git worktree add --detach <scratch>/review-<pr>-exec <head sha>` and `.../review-<pr>-read <head sha>`.
 7. Execution permission: the PR head is in this repo (not a fork) and its author is the user or the user's team; otherwise skip execution and say so in the report. Never run with production credentials or secrets.
@@ -80,7 +80,7 @@ Report as JSON lines {"id","pass","severity":"blocker|major|minor","file","line"
 2. `sdd-kit:silent-failure-hunter` (agent at `<plugin root>/agents/silent-failure-hunter.md`), worktree `-read`.
 3. `sdd-kit:pr-test-analyzer` (agent at `<plugin root>/agents/pr-test-analyzer.md`), worktree `-read`.
 
-For 2 and 3: use the plugin agent type when registered; else start a general-purpose subagent whose prompt is the agent file's body (after its frontmatter). Their prompt carries only the inputs the agent file names (card text, diff file and head SHA, repo rules path, approved plan) plus the worktree `-read` path; their output format is the one in their file. Tag each of their findings with `pass` = the agent name.
+For 2 and 3: use the plugin agent type when registered; else start a general-purpose subagent whose prompt is the agent file's body (after its frontmatter). Their prompt carries only the inputs the agent file names (card text, diff file and head SHA, repo rules path, approved plan) plus the default principles path, given as a second repo rules file, and the worktree `-read` path; their output format is the one in their file. Tag each of their findings with `pass` = the agent name.
 
 ## F3. Validate (independent validator)
 
@@ -95,10 +95,10 @@ You validate review findings. Read-only. For each finding, try to REFUTE it from
 
 ## F4. Escalate and act
 
-1. To the user (escalated): a kept finding that changes scope, a public contract, stored data or security, or that the validator marked blocker. Show each with its evidence and ask what to do.
+1. To the user (escalated): a kept finding that changes scope, a public contract, stored data or security, or that the validator marked blocker. Show each with its evidence and ask what to do. `standard`: add one line per escalation to the stop list of the PR body's `Autonomia` section, so a later review of the same card counts it; never create that section here (without it the count stays unknown, F4.4).
 2. The rest: the owner fixes without asking (back to `sdd-kit:build` for the fix, then gate, push, `update_pr`); the new head restarts F1.
 3. Post one `pr_comment`, in the output language: head SHA, criterion -> verdict -> evidence table, kept findings (severity, pass, `file:line`, consequence, what was done), refuted findings with the reason, execution (ran / not ran and why), design (one line per axis or "nada a reportar"), not checked. End with exactly `pronto para aprovação` (no open blocker or escalated finding) or `bloqueado`.
-4. Append the event (`cmd: review · state: in_review`, `outcome: {review_blocker: <kept blockers>}`). Blocking finding accepted by the user -> `set_state(in_progress)` and the event carries `state: in_progress`.
+4. Append the event (`cmd: review · state: in_review`, `outcome: {review_blocker: <kept blockers>, owner_inputs: <n>}`). `owner_inputs` = stops that waited for the user between the approved plan's `sdd-kit:plan-approved` comment and this event, the merge approval (`sdd-kit:ship` 9a) excluded: count each stop once (the same stop in two sources is one) from the build's stop list in the PR body, `blocked` events in that window and the escalations of F4.1, never from memory. A PR body without the `Autonomia` section, or with `paradas: desconhecido`: the count is unknown, so write `owner_inputs: unknown` (never 0, nor a partial count from the other sources) and say so in the comment. Post-incident review card (no `plan-approved` comment, so no window): write `owner_inputs: unknown`. The count is cumulative: a second review of the same card counts again from the same approval, and only the newest review event's value is the card's. Blocking finding accepted by the user -> `set_state(in_progress)` and the event carries `state: in_progress`.
 5. Remove only the two worktrees this run created (`git worktree remove`).
 
 The approval to merge is the user's, at `sdd-kit:ship` (9a); `pronto para aprovação` is not an approval.
