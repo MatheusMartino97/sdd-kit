@@ -191,6 +191,12 @@ cat > "$tmp/own.json" <<JSON
  {"body":"$(ev pr in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T10:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-15T10:00:00Z"}]},
+ {"card":"d3","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev build in_progress standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"d4","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev accept accepted standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
  {"card":"p1","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev build in_progress standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
@@ -223,6 +229,7 @@ cat > "$tmp/own.jsonl" <<'JSONL'
 {"card":"l3","ts":"2026-12-14T10:00:00Z","outcome":{"owner_inputs":2}}
 {"card":"z1","ts":"2026-12-14T10:30:00Z","approved":"abc"}
 {"card":"a1","ts":"2026-12-14T10:00:01Z","outcome":{"owner_inputs":1}}
+{"card":"d3","ts":"2026-12-14T10:00:00Z","approved":"abc123"}
 {"card":"j6","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":10000000000}}
 {"card":"j4","ts":"2026-12-14T09:00:01Z","outcome":{"review_blocker":-1,"rework":1.5,"owner_inputs":2.0}}
 JSONL
@@ -231,7 +238,7 @@ check owner_inputs '
 assert d["owner_inputs_by_track"]=={"standard":9,"fix":8}, d
 assert d["median_owner_inputs_by_track"]=={"standard":1,"fix":4}, d
 assert d["owner_inputs_measured_cards"]==9, d
-assert d["owner_inputs_unmeasured_by_track"]=={"standard":17}, d
+assert d["owner_inputs_unmeasured_by_track"]=={"standard":19}, d
 assert d["review_blockers_by_track"]=={"standard":1,"fix":0}, d
 assert d["rework"]==0, d
 '
@@ -261,7 +268,9 @@ assert d["owner_inputs_unmeasured_by_track"]=={"standard":1}, d
 '
 grep -qF "owner_inputs 1000000000 is not a count" "$tmp/edge.err" || fail "1000000000 accepted as a count"
 grep -qF "card r1: owner_inputs no review event; card not measured" "$tmp/own.err" || fail "released standard card without review not reported"
-grep -qF "card d2: owner_inputs no review event; card not measured" "$tmp/own.err" || fail "merged standard card without review not reported"
+for c in d2 d3 d4; do
+  grep -qF "card $c: owner_inputs no review event; card not measured" "$tmp/own.err" || fail "shipped standard card $c without review not reported"
+done
 grep -qF "card p1:" "$tmp/own.err" && fail "card still in build reported as unmeasured"
 grep -qF "card l1:" "$tmp/own.err" && fail "local count merged one event early was lost"
 grep -qF "owner_inputs 10000000000 is not a count" "$tmp/own.err" || fail "huge JSON int accepted as a count"
