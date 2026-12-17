@@ -134,7 +134,7 @@ assert d["owner_inputs_by_track"]=={"standard":4}, d
 assert d["median_owner_inputs_by_track"]=={"standard":2}, d
 assert d["owner_inputs_measured_cards"]==2, d
 '
-grep -q "owner_inputs '<n>' is not an integer" "$tmp/own.err" || fail "bad owner_inputs not reported: $(cat "$tmp/own.err")"
+grep -q "outcome value '<n>' is not a count, read as None" "$tmp/own.err" || fail "bad owner_inputs not reported: $(cat "$tmp/own.err")"
 echo "PASS: calibration owner_inputs"
 
 # 6. Bad arguments: usage on stderr, exit 2.

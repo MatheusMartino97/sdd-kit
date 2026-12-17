@@ -50,8 +50,6 @@ No style comments, no design axis. End with READY or BLOCKED.
 
 ## F1. Fix the inputs
 
-The default principles (`<plugin root>/reference/default-principles.md`) and the approved plan's exceptions hold in every step below without asking the user.
-
 1. `pr_status`: record `head_sha`. Guard: gate green on that head (build or pr ran it on this SHA; else stop and say so). The whole review is about that SHA; a push during the review restarts it.
 2. `list_pr_comments`: earlier findings and answers, so nothing already raised and answered is reported as new.
 3. Card text as in light mode (PR-only mode: card section only). Approved plan: the newest `sdd-kit:plan v1` comment on the card whose `sdd-kit:plan-approved` hash matches (design skill); none -> say so and stop (`standard` needs an approved plan).
