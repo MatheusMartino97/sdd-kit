@@ -177,7 +177,7 @@ outcome: {review_blocker: 0, rework: 0, test_env_bug: 0}
 - `reason` é enum: `size`, `risk_area`, `unknown`, `scope_change`, `user_choice`; num cancelamento valem também `moved_upstream` e `children_canceled` (v2.2). Sem texto livre, sem nome de pessoa.
 - Destino por `calibration` (11.1): `card_comment` (padrão, D21) ou `local` (`~/.local/share/sdd-kit/calibration/<projeto>.jsonl`) para tracker compartilhado com cliente ou público; `off` desliga.
 - Comparar projetos: só o resumo numérico sai da ferramenta, nunca texto do card.
-- `owner_inputs` (0.4.0): paradas que esperaram o dono entre a aprovação do plano e o fim da review, menos a aprovação do merge. Só a review completa escreve; é cumulativo, então vale o evento mais novo do card. Evento sem a chave é card não medido, nunca zero.
+- `owner_inputs` (0.4.0): paradas que esperaram o dono entre a aprovação do plano e o fim da review, menos a aprovação do merge. Só a review completa escreve; é cumulativo, então vale o evento mais novo do card. Contagem desconhecida (corpo do PR sem a lista de paradas) vira `owner_inputs: unknown`; evento sem a chave ou com `unknown` é card não medido, nunca zero.
 - Bug achado no ambiente de teste depois do aceite: volta o card a `in_progress` e soma `test_env_bug`. Depois de `released`: card novo `fix` ligado (`relates`) e evento no card original.
 
 ## 5. Estados
