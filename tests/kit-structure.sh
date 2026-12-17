@@ -95,9 +95,11 @@ else bad "always-ask gaps:$gaps"; fi
 # ---- 9. run record: flow names its scripts, its opt-in key and the page operations
 flow=plugins/sdd-kit/skills/flow/SKILL.md; gaps=""
 for t in run-record.py quality-page.py run.schema.json quality.page publish_page update_page "pronto para aprovação" \
-  "Only when the user config has a \`quality\` key" "\`trivial\` when \`sdd-kit:pr\` ends"; do
+  "Only when the user config has a \`quality\` key" "\`trivial\` when \`sdd-kit:pr\` ends" \
+  "never for \`investigation\` or \`incident\`" "run-record.py derive"; do
   grep -qF "$t" "$flow" || gaps="$gaps $t"
 done
+grep -qF "A page without marks declares nothing" plugins/sdd-kit/adapters/artifacts/ADAPTER.md || gaps="$gaps ADAPTER:no-marks"
 for f in plugins/sdd-kit/scripts/run-record.py plugins/sdd-kit/scripts/quality-page.py; do [ -f "$f" ] || gaps="$gaps $f"; done
 if [ -z "$gaps" ]; then echo "PASS: kit-structure run record (flow 4b)"
 else bad "run record missing in flow or scripts:$gaps"; fi

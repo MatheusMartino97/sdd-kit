@@ -69,7 +69,12 @@ def load(path):
     if not Path(path).is_file():
         print(f"quality-page: {path} not found; nothing rendered (an empty file renders the empty page)", file=sys.stderr)
         sys.exit(1)
-    for n, raw in enumerate(Path(path).read_text().splitlines(), 1):
+    try:
+        text = Path(path).read_text()
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"quality-page: {path} is not readable ({e.__class__.__name__})", file=sys.stderr)
+        sys.exit(1)
+    for n, raw in enumerate(text.splitlines(), 1):
         if not raw.strip():
             continue
         try:
@@ -81,6 +86,9 @@ def load(path):
             if not isinstance(r.get("owner_inputs_after_approval"), int):
                 print(f"quality-page: line {n} ({r.get('run_id')}) has no owner_inputs_after_approval; "
                       "shown as — and left out of the figures", file=sys.stderr)
+            if not isinstance(r.get("spec_rounds"), int):
+                print(f"quality-page: line {n} ({r.get('run_id')}) has no spec_rounds; left out of its median",
+                      file=sys.stderr)
             runs.append(r)
         else:
             print(f"quality-page: line {n} is not an object; skipped", file=sys.stderr)
@@ -158,7 +166,7 @@ def render(runs):
         stops = [s for r in runs for s in r.get("stops") or []]
         avoid = sum(1 for s in stops if s.get("avoidable_in_spec"))
         hours = [r["hours_to_draft_pr_green_ci"] for r in runs if r.get("hours_to_draft_pr_green_ci") is not None]
-        rounds = [r.get("spec_rounds") or 0 for r in runs]
+        rounds = [r["spec_rounds"] for r in runs if isinstance(r.get("spec_rounds"), int)]
         finds = [x for r in runs for x in r.get("review_findings_per_commit") or []]
         skipped = sorted({s for r in runs for s in r.get("skills_skipped") or []})
         v = num(inputs(last))  # the headline figure
@@ -176,7 +184,7 @@ def render(runs):
 <h2>Paradas por causa</h2>
 {stops_chart(runs)}
 <h2>Spec, review e skills</h2>
-<p>Rodadas da spec: mediana {num(statistics.median(rounds))}, última {num(last.get("spec_rounds"))}.
+<p>Rodadas da spec: mediana {num(statistics.median(rounds)) if rounds else "—"}, última {num(last.get("spec_rounds"))}.
 Achados da review por commit: {len(finds)} commit(s) revisado(s), {sum(finds)} achado(s) mantido(s), última rodada {e(" · ".join(str(x) for x in last.get("review_findings_per_commit") or []) or "—")}.
 Etapas puladas em alguma rodada: {e(", ".join(skipped)) or "nenhuma"}.</p>
 <h2>Todas as rodadas</h2>

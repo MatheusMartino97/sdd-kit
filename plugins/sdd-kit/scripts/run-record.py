@@ -114,8 +114,11 @@ def derive(args):
             end = next((ts(e["ts"]) for e in events if e["cmd"] == "pr"), None)
             if end is not None:
                 print("run-record: no --ci-green-at; hours end at the first pr event", file=sys.stderr)
-        if end is not None:
-            hours = round(max((end - start).total_seconds(), 0) / 3600, 2)
+        if end is not None and end < start:
+            print(f"run-record: end {end.isoformat()} is before start {start.isoformat()}; hours left null",
+                  file=sys.stderr)
+        elif end is not None:
+            hours = round((end - start).total_seconds() / 3600, 2)
         else:
             print("run-record: no pr event and no --ci-green-at; hours left null", file=sys.stderr)
     reviews = [e for e in events if e["cmd"] == "review"]
@@ -136,14 +139,18 @@ def denylisted(text, path):
     if not path.is_file():
         return False  # optional, like the gate's; append says when it is absent
     have = words(text)
-    terms = [words(t).strip() for t in path.read_text().splitlines()]
+    try:
+        text = path.read_text()
+    except (OSError, UnicodeDecodeError) as e:
+        fail(f"denylist {path} is not readable ({e.__class__.__name__})")
+    terms = [words(t).strip() for t in text.splitlines()]
     return any(t and t in have for t in terms)
 
 
 def append(args):
     try:
         line = json.loads(Path(args.line).read_text())
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         fail(f"{args.line} is not readable ({e.__class__.__name__})")
     except json.JSONDecodeError:
         refuse(f"{args.line} is not JSON")
@@ -161,16 +168,22 @@ def append(args):
             refuse(f"{key} holds a denylisted term; write it without client or project names")
     runs = args.dir / "runs.jsonl"
     if runs.exists():
-        for n, raw in enumerate(runs.read_text().splitlines(), 1):
+        try:
+            existing = runs.read_text()
+        except (OSError, UnicodeDecodeError) as e:
+            fail(f"{runs} is not readable ({e.__class__.__name__})")
+        for n, raw in enumerate(existing.splitlines(), 1):
             if not raw.strip():
                 continue
             try:
                 old = json.loads(raw)
             except json.JSONDecodeError:
                 fail(f"{runs} line {n} is not JSON; the runs file needs a repair by the user before any append")
-            if isinstance(old, dict) and old.get("run_id") == line.get("run_id"):
+            if not isinstance(old, dict):
+                fail(f"{runs} line {n} is not a JSON object; the runs file needs a repair by the user before any append")
+            if old.get("run_id") == line.get("run_id"):
                 refuse(f"run_id {line['run_id']} is already recorded (line {n}); lines are never edited")
-            if isinstance(old, dict) and line.get("card") and old.get("card") == line.get("card"):
+            if line.get("card") and old.get("card") == line.get("card"):
                 refuse(f"card {line['card']} is already recorded (line {n}); one line per card")
     try:
         r = subprocess.run(CHECK + ["--schemafile", str(args.schema), args.line], capture_output=True, text=True)
@@ -191,8 +204,14 @@ def append(args):
     print(f"run-record: {line['run_id']} appended to {runs}")
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):  # usage errors are exit 1; exit 2 means "the line was refused"
+        self.print_usage(sys.stderr)
+        fail(message)
+
+
 def main():
-    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p = Parser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("derive")
     d.add_argument("comments")

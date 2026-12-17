@@ -14,10 +14,11 @@ a = json.load(open(sys.argv[1]))
 b = dict(a, run_id="2026-12-18-segunda", date="2026-12-18", title="Segunda <rodada>",
          owner_inputs_after_approval=0, stops=[], spec_rounds=1, review_findings_per_commit=[3],
          skills_skipped=["sdd-kit:design"], hours_to_draft_pr_green_ci=None)
-print(json.dumps(a)); print("not json"); print(json.dumps(b))
+print(json.dumps(a)); print("not json"); print(json.dumps(b)); print("[1]")
 PY
 python3 "$qp" "$tmp/runs.jsonl" -o "$tmp/out.html" 2>"$tmp/err"
 grep -q "line 2 is not JSON" "$tmp/err" || fail "bad line not reported"
+grep -q "line 4 is not an object; skipped" "$tmp/err" || fail "non-object line not reported"
 has "doctype" "<!DOCTYPE html>"
 has "run 1" "2026-12-17-exemplo"; has "run 2" "2026-12-18-segunda"
 has "headline" "0 input(s) do dono depois da aprovação na última rodada. Meta: 0"
@@ -75,11 +76,13 @@ echo "PASS: quality-page causes match the schema"
 # 4. A line without owner_inputs: noted, drawn as "no data", left out of the median; section headings present.
 python3 - "$root/schema/examples/run.json" > "$tmp/gap.jsonl" <<'PY'
 import json, sys
-a = json.load(open(sys.argv[1])); b = dict(a, run_id="sem-dado"); b.pop("owner_inputs_after_approval")
+a = json.load(open(sys.argv[1])); b = dict(a, run_id="sem-dado"); b.pop("owner_inputs_after_approval"); b.pop("spec_rounds")
 print(json.dumps(b))
 PY
 python3 "$qp" "$tmp/gap.jsonl" -o "$tmp/out.html" 2>"$tmp/err"
 grep -q "has no owner_inputs_after_approval" "$tmp/err" || fail "missing owner_inputs not noted"
+grep -q "has no spec_rounds" "$tmp/err" || fail "missing spec_rounds not noted"
+has "rounds median without data" "Rodadas da spec: mediana —"
 has "no-data mark" 'class="none"'; has "median without data" "<b>—</b>mediana de inputs"
 grep -q 'class="zero"' "$tmp/out.html" && fail "missing owner_inputs drawn as the target 0"
 python3 "$qp" "$tmp/runs.jsonl" -o "$tmp/out.html" 2>/dev/null

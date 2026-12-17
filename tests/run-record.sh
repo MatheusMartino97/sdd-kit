@@ -82,6 +82,21 @@ assert d['owner_inputs_after_approval']==3, d; assert 'sdd-kit:review' in d['ski
 echo '[{"card":"pr-1","comments":[{"body":"hi","created_at":"2026-12-17T10:00:00Z"}]}]' > "$tmp/none.json"
 set +e; python3 "$rr" derive "$tmp/none.json" --track standard 2>/dev/null; rc=$?; set -e
 [ "$rc" = 1 ] || fail "derive without events: exit $rc, want 1"
+# hours left null, with a note: no classification event; no pr and no green; green before classification
+null_hours() { # null_hours <name> <comments> <note> [args]
+  f="$2"; note="$3"; shift 3
+  python3 "$rr" derive "$f" --track standard "$@" 2>"$tmp/err" | python3 -c "import json,sys; d=json.load(sys.stdin)
+assert d['hours_to_draft_pr_green_ci'] is None, d" || fail "derive $1: hours not null"
+  grep -q "$note" "$tmp/err" || fail "derive $1: null hours not said"
+}
+echo '[{"card":"pr-2","comments":[{"body":"<!-- sdd-kit:event v1 -->\nkit: 0.3.3 · cmd: intake · state: captured · track: none · proposed: none · confirmed: none","created_at":"2026-12-17T10:00:00Z"}]}]' > "$tmp/nocls.json"
+null_hours "no classification" "$tmp/nocls.json" "no classification event"
+echo '[{"card":"pr-3","comments":[{"body":"<!-- sdd-kit:event v1 -->\nkit: 0.3.3 · cmd: flow · state: ready · track: standard · proposed: standard · confirmed: standard","created_at":"2026-12-17T10:00:00Z"}]}]' > "$tmp/nopr.json"
+null_hours "no pr" "$tmp/nopr.json" "no pr event and no --ci-green-at"
+null_hours "green before start" "$tmp/nopr.json" "is before start" --ci-green-at 2026-12-17T09:00:00Z
+# a usage error is exit 1, never the "line refused" exit 2
+set +e; python3 "$rr" append --nope 2>/dev/null; rc=$?; set -e
+[ "$rc" = 1 ] || fail "usage error: exit $rc, want 1"
 echo "PASS: run-record derive"
 
 # 2. append: a valid line goes in; the file then has exactly that line.
@@ -145,6 +160,16 @@ mkdir -p "$tmp/bad"; printf 'garbage\n' > "$tmp/bad/runs.jsonl"; cp "$tmp/bad/ru
 set +e; python3 "$rr" append "$tmp/l9.json" --dir "$tmp/bad" --denylist "$deny" 2>/dev/null; rc=$?; set -e
 [ "$rc" = 1 ] || fail "corrupt runs.jsonl: exit $rc, want 1"
 cmp -s "$tmp/bad/runs.jsonl" "$tmp/bad.before" || fail "corrupt runs.jsonl changed"
+# a schema check that cannot run (unparseable schema) is exit 1, not a refusal
+echo '{' > "$tmp/bad-schema.json"
+set +e; python3 "$rr" append "$tmp/l9.json" --dir "$tmp/m4" --denylist "$deny" --schema "$tmp/bad-schema.json" 2>/dev/null; rc=$?; set -e
+[ "$rc" = 1 ] || fail "unparseable schema: exit $rc, want 1"
+[ -e "$tmp/m4/runs.jsonl" ] && fail "unparseable schema: runs.jsonl written"
+# a runs.jsonl line that is JSON but not an object is corrupt too
+mkdir -p "$tmp/bad2"; printf '[1]\n' > "$tmp/bad2/runs.jsonl"
+set +e; python3 "$rr" append "$tmp/l9.json" --dir "$tmp/bad2" --denylist "$deny" 2>"$tmp/err"; rc=$?; set -e
+[ "$rc" = 1 ] || fail "non-object runs.jsonl line: exit $rc, want 1"
+grep -q "line 1 is not a JSON object" "$tmp/err" || fail "non-object runs.jsonl line: reason not said"
 echo "PASS: run-record environment (exit 1, default dir, denylist absence said)"
 
 # 4. STAGES stays in step with reference/tracks.md: every stage it names appears in that track's row.
