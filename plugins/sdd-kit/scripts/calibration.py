@@ -125,7 +125,7 @@ def merge_jsonl(events, raw):
             warn(f"{where}: no change, outcome or approved; skipped")
             continue
         frag = {}
-        local = {}  # marks an event whose owner_inputs came from this local line
+        has_count = False  # this local line carries owner_inputs
         if "change" in rec:
             ch = rec["change"]
             if not isinstance(ch, dict):
@@ -133,15 +133,16 @@ def merge_jsonl(events, raw):
             frag["change"] = {k: str(v) for k, v in ch.items()} if isinstance(ch, dict) else {}
         if "outcome" in rec:
             frag["outcome"] = clean_outcome(rec["outcome"], where)
-            if "owner_inputs" in frag["outcome"]:
-                local = {"_local": True}
+            has_count = "owner_inputs" in frag["outcome"]
         if "approved" in rec:
             frag["approved"] = rec["approved"]
         card = str(rec["card"])
         t = ts_key(rec["ts"])
         before = [e for e in by_card.get(card, []) if "state" in e and ts_key(e.get("ts")) <= t]
-        if before:
-            target = max(before, key=lambda e: ts_key(e.get("ts")))
+        target = max(before, key=lambda e: ts_key(e.get("ts"))) if before else None
+        # a count from a local line: keep the line's ts and the ts of the event it landed after
+        local = {"_local": t, "_local_prev": ts_key(target.get("ts")) if target else t} if has_count else {}
+        if target:
             if not any(k in target for k in frag):
                 target.update(frag, **local)
                 continue
@@ -158,7 +159,7 @@ def summarize(events, stats):
         by_card.setdefault(e["card"], []).append(e)
     cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
-    unmeasured = {}  # track -> cards whose newest review has owner_inputs unknown, invalid or missing, or released standard cards with no review
+    unmeasured = {}  # track -> cards whose newest review has owner_inputs unknown, invalid or missing, or shipped standard cards with no review
     owner_inputs = {}  # track -> per-card value, only cards with an owner_inputs key (unknown is not zero)
     for card, evs in by_card.items():
         evs.sort(key=lambda e: ts_key(e.get("ts")))
@@ -191,16 +192,17 @@ def summarize(events, stats):
         # in standard, where the full review must write it, a newest review without the key is unknown, never an older count
         keyed = lambda e: "owner_inputs" in (e.get("outcome") or {})
         src = [e for e in evs if keyed(e) or (track == "standard" and e.get("cmd") == "review")]
-        # a key-less review right after an event keyed by a local jsonl line (written just before the comment, so merged
-        # one event early) keeps that value
-        while len(src) > 1 and not keyed(src[-1]) and keyed(src[-2]) and src[-2].get("_local"):
+        # a key-less review right after an event keyed by a local jsonl line keeps that value when the line is closer
+        # in time to that review than to the event it was merged into (written just before the comment)
+        while (len(src) > 1 and not keyed(src[-1]) and keyed(src[-2]) and "_local" in src[-2]
+               and ts_key(src[-1].get("ts")) - src[-2]["_local"] < src[-2]["_local"] - src[-2]["_local_prev"]):
             src.pop()
         last = src[-1] if src else {}
         newest = (last.get("outcome") or {}).get("owner_inputs")
-        released = any(e.get("state") == "released" for e in evs)
+        shipped = any(e.get("state") in ("delivered", "accepted", "released") or "approved" in e for e in evs)
         if newest is not None:
             owner_inputs.setdefault(track, []).append(newest)
-        elif src or (track == "standard" and released):
+        elif src or (track == "standard" and shipped):
             unmeasured[track] = unmeasured.get(track, 0) + 1
             cause = "no review event" if not src else "key missing" if not keyed(last) else "unknown or invalid"
             at = f" (event {last.get('cmd', 'jsonl')} at {last.get('ts')})" if src else ""
