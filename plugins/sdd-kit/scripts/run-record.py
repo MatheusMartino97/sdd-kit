@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Record one sdd-kit run in the runs file (flow, "Registro da rodada").
+
+Usage:
+  run-record.py derive COMMENTS_JSON --track TRACK [--jsonl LOCAL_JSONL] [--ci-green-at ISO]
+  run-record.py append LINE_JSON [--dir METRICS_DIR] [--denylist FILE] [--schema FILE]
+
+derive reads the card's comments (the calibration.py input: [{"card", "comments": [{body, created_at}]}],
+one card) and prints the fields the events already hold: skills_used (stage commands that left an
+event), skills_skipped (stages the track runs up to the record point that left none),
+hours_to_draft_pr_green_ci (classification event to --ci-green-at, else to the first pr event) and
+owner_inputs_after_approval (outcome.owner_inputs of the newest review event, else null). The agent
+completes the rest of the line.
+
+append validates LINE_JSON against schema/run.schema.json with check-jsonschema (through uvx),
+checks that stops has one entry per owner input, refuses a run_id already in the file and a title
+holding a term of the denylist, and only then appends the line to <dir>/runs.jsonl.
+Exit codes: 0 written, 2 refused (nothing written, reason on stderr), 1 usage or I/O error.
+Stdlib only.
+"""
+import argparse, json, os, subprocess, sys, tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from calibration import events_from_comments, merge_jsonl, ts  # noqa: E402
+
+# Stages each track runs up to its record point (tracks.md); qa only applies when the UI changed,
+# so it is never counted as skipped.
+STAGES = {
+    "trivial": ["flow", "build", "pr"],
+    "fix": ["flow", "groom", "build", "pr", "review"],
+    "standard": ["flow", "groom", "design", "build", "pr", "review"],
+    "architecture": ["flow", "groom", "design", "breakdown"],
+    "investigation": ["flow", "investigate"],
+    "incident": ["flow", "incident"],
+}
+CHECK = ["uvx", "-q", "check-jsonschema==0.40.0"]
+
+
+def refuse(msg):
+    print("run-record: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def default_dir():
+    if os.environ.get("SDD_KIT_METRICS_DIR"):
+        return Path(os.environ["SDD_KIT_METRICS_DIR"])
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "sdd-kit" / "metrics"
+
+
+def derive(args):
+    cards = json.loads(Path(args.comments).read_text())
+    if not isinstance(cards, list) or len(cards) != 1:
+        print("run-record: derive takes the comments of exactly one card", file=sys.stderr)
+        sys.exit(1)
+    stats = {"skipped_malformed": 0}
+    events = events_from_comments(cards, stats)
+    if args.jsonl:
+        merge_jsonl(events, Path(args.jsonl).read_text())
+    events = sorted((e for e in events if "state" in e and e.get("ts")), key=lambda e: ts(e["ts"]))
+    classified = [e for e in events if e["confirmed"] != "none"]
+    used = []
+    for e in events:
+        name = "sdd-kit:" + e["cmd"]
+        if name not in used:
+            used.append(name)
+    skipped = ["sdd-kit:" + s for s in STAGES[args.track] if "sdd-kit:" + s not in used]
+    hours = None
+    if classified:
+        start = ts(classified[0]["ts"])
+        end = ts(args.ci_green_at) if args.ci_green_at else next(
+            (ts(e["ts"]) for e in events if e["cmd"] == "pr"), None)
+        if end is not None:
+            hours = round(max((end - start).total_seconds(), 0) / 3600, 2)
+    reviews = [e for e in events if e["cmd"] == "review"]
+    inputs = reviews[-1].get("outcome", {}).get("owner_inputs") if reviews else None
+    out = {"track": args.track, "skills_used": used, "skills_skipped": skipped,
+           "hours_to_draft_pr_green_ci": hours, "owner_inputs_after_approval": inputs}
+    if stats["skipped_malformed"]:
+        print(f"run-record: {stats['skipped_malformed']} malformed event block(s) skipped", file=sys.stderr)
+    print(json.dumps(out, ensure_ascii=False))
+
+
+def denylisted(title, path):
+    if not path.is_file():
+        return False
+    low = title.lower()
+    terms = [t.strip().lower() for t in path.read_text().splitlines()]
+    return any(t and t in low for t in terms)
+
+
+def append(args):
+    try:
+        line = json.loads(Path(args.line).read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        refuse(f"{args.line} is not readable JSON ({e.__class__.__name__})")
+    if not isinstance(line, dict):
+        refuse("the line is not a JSON object")
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump(line, f)
+        tmp = f.name
+    try:
+        r = subprocess.run(CHECK + ["--schemafile", str(args.schema), tmp], capture_output=True, text=True)
+    except FileNotFoundError:
+        print("run-record: uvx not found (requirement uv)", file=sys.stderr)
+        sys.exit(1)
+    finally:
+        os.unlink(tmp)
+    if r.returncode != 0:
+        refuse("line does not match the schema:\n" + (r.stdout + r.stderr).strip())
+    if len(line["stops"]) != line["owner_inputs_after_approval"]:
+        refuse(f"stops has {len(line['stops'])} entries but owner_inputs_after_approval is "
+               f"{line['owner_inputs_after_approval']}: one stop per owner input")
+    if denylisted(line["title"], args.denylist):
+        refuse("title holds a denylisted term; write it without client or project names")
+    runs = args.dir / "runs.jsonl"
+    if runs.exists():
+        for n, raw in enumerate(runs.read_text().splitlines(), 1):
+            if not raw.strip():
+                continue
+            try:
+                old = json.loads(raw)
+            except json.JSONDecodeError:
+                refuse(f"{runs} line {n} is not JSON; fix the file before appending")
+            if isinstance(old, dict) and old.get("run_id") == line["run_id"]:
+                refuse(f"run_id {line['run_id']} is already recorded (line {n}); lines are never edited")
+    args.dir.mkdir(parents=True, exist_ok=True)
+    with runs.open("a") as f:
+        f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    print(f"run-record: {line['run_id']} appended to {runs}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("derive")
+    d.add_argument("comments")
+    d.add_argument("--track", required=True, choices=sorted(STAGES))
+    d.add_argument("--jsonl")
+    d.add_argument("--ci-green-at")
+    a = sub.add_parser("append")
+    a.add_argument("line")
+    a.add_argument("--dir", type=Path, default=default_dir())
+    a.add_argument("--denylist", type=Path, default=Path(os.environ.get(
+        "SDD_KIT_DENYLIST", str(Path.home() / ".config" / "sdd-kit" / "denylist.txt"))))
+    a.add_argument("--schema", type=Path, default=HERE.parent / "schema" / "run.schema.json")
+    args = p.parse_args()
+    derive(args) if args.cmd == "derive" else append(args)
+
+
+if __name__ == "__main__":
+    main()
