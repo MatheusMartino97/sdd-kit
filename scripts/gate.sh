@@ -6,6 +6,10 @@ cj --check-metaschema schema/*.json
 diff -r schema/ plugins/sdd-kit/schema/ -x examples
 cj --schemafile schema/sdd-kit.schema.json schema/examples/sdd-kit.yml schema/examples/sdd-kit-pr-only.yml .sdd-kit.yml
 cj --schemafile schema/user-config.schema.json schema/examples/user-config.yml
+cj --schemafile schema/run.schema.json schema/examples/run.json
+for f in schema/examples/invalid/run-*.json; do
+  if cj --schemafile schema/run.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
+done
 for f in schema/examples/invalid/*.yml; do
   if cj --schemafile schema/sdd-kit.schema.json "$f" >/dev/null 2>&1; then echo "gate: $f should be rejected" >&2; exit 1; fi
 done
@@ -14,6 +18,8 @@ bash tests/calibration.sh
 bash tests/domain-lint.sh
 bash tests/project-config.sh
 bash tests/kit-structure.sh
+bash tests/run-record.sh
+bash tests/quality-page.sh
 python3 scripts/sdd-kit-domain-lint.py docs/domain --level glossary --require-terms
 cmp -s scripts/sdd-kit-domain-lint.py plugins/sdd-kit/scripts/domain-lint.py || { echo "gate: scripts/sdd-kit-domain-lint.py differs from the plugin copy" >&2; exit 1; }
 files=$(git ls-files)
