@@ -155,7 +155,7 @@ def summarize(events, stats):
         by_card.setdefault(e["card"], []).append(e)
     cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
-    unmeasured = {}  # track -> cards whose newest owner_inputs is unknown or invalid
+    unmeasured = {}  # track -> cards whose newest review has owner_inputs unknown, invalid or missing (standard)
     owner_inputs = {}  # track -> per-card value, only cards with an owner_inputs key (unknown is not zero)
     for card, evs in by_card.items():
         evs.sort(key=lambda e: ts_key(e.get("ts")))
@@ -184,12 +184,16 @@ def summarize(events, stats):
             rework += o.get("rework", 0)
             bugs += o.get("test_env_bug", 0)
         mid_work += moved
-        measured = [e["outcome"]["owner_inputs"] for e in evs if "owner_inputs" in (e.get("outcome") or {})]
-        if measured and measured[-1] is not None:
-            owner_inputs.setdefault(track, []).append(measured[-1])  # cumulative since plan approval: newest wins
-        elif measured:
+        # cumulative since plan approval: the newest review event (or event carrying the key) wins;
+        # in standard, where the full review must write it, a newest review without the key is unknown, never an older count
+        keyed = lambda e: "owner_inputs" in (e.get("outcome") or {})
+        src = [e for e in evs if keyed(e) or (track == "standard" and e.get("cmd") == "review")]
+        newest = (src[-1].get("outcome") or {}).get("owner_inputs") if src else None
+        if newest is not None:
+            owner_inputs.setdefault(track, []).append(newest)
+        elif src:
             unmeasured[track] = unmeasured.get(track, 0) + 1
-            warn(f"card {card}: newest owner_inputs is unknown or invalid; card not measured")
+            warn(f"card {card}: newest review has owner_inputs unknown, invalid or missing; card not measured")
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
