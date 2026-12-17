@@ -20,6 +20,7 @@ from datetime import datetime
 MARK = "<!-- sdd-kit:event v1 -->"
 FIRST = re.compile(r"kit: (?P<kit>\S+) · cmd: (?P<cmd>.+?) · state: (?P<state>\S+) · track: (?P<track>\S+) · proposed: (?P<proposed>\S+) · confirmed: (?P<confirmed>\S+)")
 KV = re.compile(r"(\w+): ([^,}]+)")
+COUNT = re.compile(r"[0-9]{1,9}")
 REASONS = {"size", "risk_area", "unknown", "scope_change", "user_choice"}
 MERGED_KEYS = ("change", "outcome", "approved")
 
@@ -37,7 +38,7 @@ def to_int(v, where, unknown=0):
     """A count: a non-negative int, or a string of decimal digits; anything else is `unknown`."""
     if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
         return v
-    if isinstance(v, str) and v.strip().isdecimal():
+    if isinstance(v, str) and COUNT.fullmatch(v.strip()):
         return int(v)
     warn(f"{where}: outcome value {v!r} is not a count, read as {unknown}")
     return unknown

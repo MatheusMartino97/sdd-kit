@@ -53,7 +53,7 @@ No style comments, no design axis. End with READY or BLOCKED.
 1. `pr_status`: record `head_sha`. Guard: gate green on that head (build or pr ran it on this SHA; else stop and say so). The whole review is about that SHA; a push during the review restarts it.
 2. `list_pr_comments`: earlier findings and answers, so nothing already raised and answered is reported as new.
 3. Card text as in light mode (PR-only mode: card section only). Approved plan: the newest `sdd-kit:plan v1` comment on the card whose `sdd-kit:plan-approved` hash matches (design skill); none -> say so and stop (`standard` needs an approved plan).
-4. Rules: the repo instruction file plus those in the touched folders, the ADRs or specs the card or plan cites, and `<plugin root>/reference/default-principles.md` (paths).
+4. Rules: the repo instruction file plus those in the touched folders, the ADRs or specs the card or plan cites, and `<plugin root>/reference/default-principles.md` (paths); the approved plan's exceptions to those principles hold too, without asking the user.
 5. Merge base against the PR's real base branch; `git diff <merge-base>..<head sha>` to a scratch file outside the repo.
 6. Two detached worktrees from the head, outside the user's checkout: `git worktree add --detach <scratch>/review-<pr>-exec <head sha>` and `.../review-<pr>-read <head sha>`.
 7. Execution permission: the PR head is in this repo (not a fork) and its author is the user or the user's team; otherwise skip execution and say so in the report. Never run with production credentials or secrets.
