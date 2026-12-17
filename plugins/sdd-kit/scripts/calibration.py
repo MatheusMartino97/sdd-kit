@@ -155,6 +155,7 @@ def summarize(events, stats):
         by_card.setdefault(e["card"], []).append(e)
     cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
+    unmeasured = {}  # track -> cards whose newest owner_inputs is unknown or invalid
     owner_inputs = {}  # track -> per-card value, only cards with an owner_inputs key (unknown is not zero)
     for card, evs in by_card.items():
         evs.sort(key=lambda e: ts_key(e.get("ts")))
@@ -187,7 +188,8 @@ def summarize(events, stats):
         if measured and measured[-1] is not None:
             owner_inputs.setdefault(track, []).append(measured[-1])  # cumulative since plan approval: newest wins
         elif measured:
-            warn(f"card {card}: newest owner_inputs is unknown; card not measured")
+            unmeasured[track] = unmeasured.get(track, 0) + 1
+            warn(f"card {card}: newest owner_inputs is unknown or invalid; card not measured")
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
@@ -213,6 +215,7 @@ def summarize(events, stats):
         "owner_inputs_by_track": {t: sum(v) for t, v in owner_inputs.items()},
         "median_owner_inputs_by_track": {t: statistics.median(v) for t, v in owner_inputs.items()},
         "owner_inputs_measured_cards": sum(len(v) for v in owner_inputs.values()),
+        "owner_inputs_unmeasured_by_track": unmeasured,
         "targets": {"confirmed_without_change_pct": ">= 80", "reclassified_mid_work_pct": "<= 15", "bug_rate_pct": "<= 10", "median_owner_inputs_by_track": "== 0"},
     }
 

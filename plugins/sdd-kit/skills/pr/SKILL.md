@@ -34,7 +34,7 @@ Head `<full head sha>`: <each gate command> -> <result line>. <fix: test FAIL be
 <revert undoes it? what it can affect>
 ```
 
-4. `open_pr` when no PR exists for the branch, else `update_pr` (every later push: refresh "Como foi verificado" with the new head SHA). Title: the repo's convention, else `<type>: <card title>`.
+4. `open_pr` when no PR exists for the branch, else `update_pr` (every later push: refresh "Como foi verificado" with the new head SHA; append the new build run's commit lines and stops to the `Autonomia` section, never replace it, keeping the lines review added there; a build run with no list -> add `paradas: desconhecido`). Title: the repo's convention, else `<type>: <card title>`.
 5. Link the PR to the card (skip with `tracker: none`) (`update_card` with the PR url in the body's link list, or the tracker's link field).
 6. `set_state(in_review)` and append the event (`cmd: pr · state: in_review`). Exception: the docs PR of an `architecture` card (RFC mode of `sdd-kit:design`) leaves the state `in_progress`: no `set_state`, event `state: in_progress`.
 7. Never mention or request review from a person on the PR unless the user asked in this session.
