@@ -34,13 +34,13 @@ def parse_map(line):
     return {k: v.strip() for k, v in KV.findall(inner)}
 
 
-def to_int(v, where, unknown=0):
-    """A count: a non-negative int, or a string of decimal digits; anything else is `unknown`."""
+def to_int(v, where, key, unknown=0):
+    """A count: a non-negative int, or a string of 1 to 9 ASCII digits; anything else is `unknown`."""
     if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
         return v
     if isinstance(v, str) and COUNT.fullmatch(v.strip()):
         return int(v)
-    warn(f"{where}: outcome value {v!r} is not a count, read as {unknown}")
+    warn(f"{where}: outcome {key} {v!r} is not a count, " + ("card not measured" if unknown is None else f"counted as {unknown}"))
     return unknown
 
 
@@ -49,7 +49,7 @@ def clean_outcome(o, where):
         warn(f"{where}: outcome is not a mapping, ignored")
         return {}
     # owner_inputs: unknown is not zero (its target is 0), so a bad value leaves the card unmeasured
-    return {k: to_int(v, where, None if k == "owner_inputs" else 0) for k, v in o.items()}
+    return {k: to_int(v, where, k, None if k == "owner_inputs" else 0) for k, v in o.items()}
 
 
 def events_from_comments(cards, stats):

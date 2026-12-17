@@ -110,15 +110,17 @@ assert d["rework"]==1, d
 grep -q 'jsonl line 3: missing card' "$tmp/loc.err" || fail "bad jsonl line not reported: $(cat "$tmp/loc.err")"
 echo "PASS: calibration comments + jsonl"
 
-# 5b. owner_inputs: newest review event per card (cumulative), summed per track, median only over
-#     measured cards; a card without the key or with a non-integer value is not read as zero.
+# 5b. owner_inputs: newest review event per card (cumulative), summed per track, median (not mean)
+#     only over measured cards; 0 is measured; a card without the key or with a value that is not
+#     a count (<n>, 5000 digits, -1, non-ASCII digit, true) is not read as zero. A bad value of
+#     another outcome key still counts as 0.
 cat > "$tmp/own.json" <<JSON
 [{"card":"o1","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0, owner_inputs: 3}')","created_at":"2026-12-14T09:00:00Z"}]},
  {"card":"o2","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
- {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 1, owner_inputs: 1}')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 1, owner_inputs: 5}')","created_at":"2026-12-14T09:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0, owner_inputs: 1}')","created_at":"2026-12-14T10:00:00Z"}]},
  {"card":"o3","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
@@ -129,16 +131,38 @@ cat > "$tmp/own.json" <<JSON
  {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: <n>}')","created_at":"2026-12-14T10:00:00Z"}]},
  {"card":"o5","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
- {"body":"$(ev review in_review standard standard standard "\\noutcome: {owner_inputs: $(printf '1%.0s' $(seq 5000))}")","created_at":"2026-12-14T09:00:00Z"}]}]
+ {"body":"$(ev review in_review standard standard standard "\\noutcome: {owner_inputs: $(printf '1%.0s' $(seq 5000))}")","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"o6","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: x, owner_inputs: 0}')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"o7","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: -1}')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"o8","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: ٣}')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"j1","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]},
+ {"card":"j2","comments":[
+ {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '')","created_at":"2026-12-14T09:00:00Z"}]}]
 JSON
-out="$(python3 "$cal" "$tmp/own.json" 2>"$tmp/own.err")"
+cat > "$tmp/own.jsonl" <<'JSONL'
+{"card":"j1","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":0}}
+{"card":"j2","ts":"2026-12-14T09:00:01Z","outcome":{"owner_inputs":true}}
+JSONL
+out="$(python3 "$cal" "$tmp/own.json" --jsonl "$tmp/own.jsonl" 2>"$tmp/own.err")" || fail "owner_inputs case crashed: $(cat "$tmp/own.err")"
 check owner_inputs '
 assert d["owner_inputs_by_track"]=={"standard":4}, d
-assert d["median_owner_inputs_by_track"]=={"standard":2}, d
-assert d["owner_inputs_measured_cards"]==2, d
+assert d["median_owner_inputs_by_track"]=={"standard":0.5}, d
+assert d["owner_inputs_measured_cards"]==4, d
+assert d["review_blockers_by_track"]=={"standard":1}, d
 '
-grep -q "outcome value '<n>' is not a count, read as None" "$tmp/own.err" || fail "bad owner_inputs not reported: $(cat "$tmp/own.err")"
-grep -q "outcome value .1111111111" "$tmp/own.err" || fail "over-long owner_inputs not reported"
+for bad in "'<n>'" "'1111111111" "'-1'" "'٣'" "True"; do
+  grep -qF -- "owner_inputs $bad" "$tmp/own.err" || fail "owner_inputs $bad not reported: $(cat "$tmp/own.err")"
+done
+grep -qF "outcome review_blocker 'x' is not a count, counted as 0" "$tmp/own.err" || fail "bad review_blocker not reported"
 echo "PASS: calibration owner_inputs"
 
 # 6. Bad arguments: usage on stderr, exit 2.
