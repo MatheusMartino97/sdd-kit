@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Registro da rodada e página de qualidade. `schema/run.schema.json` define a linha de cada rodada (inputs do dono depois da aprovação, paradas por causa e se eram evitáveis na spec, rodadas da spec, achados da review por commit, skills usadas e puladas, horas até o PR com CI verde). `scripts/run-record.py` deriva dos eventos o que eles já têm e só grava linha válida, nova e sem termo da denylist. `scripts/quality-page.py` gera a página. O `flow` (4b) registra no fim do `review`, ou do `pr` em `trivial`, e publica de novo o artefato privado. Tudo fica desligado sem a chave `quality` na config de usuário. `tests/run-record.sh` e `tests/quality-page.sh`.
+
 ## 0.3.2
 
 - The project config no longer has to live in the repo. Lookup: `$SDD_KIT_PROJECT_CONFIG`, then `.sdd-kit.yml` at the repo root (optional), then `~/.config/sdd-kit/projects/<owner>/<repo>.yml` from the `origin` remote. With none, the kit derives one (PR-only mode, GitHub from the remote, gate from `AGENTS.md`/`CLAUDE.md`) and offers to save it there, outside the repo. `scripts/project-config.sh` + `tests/project-config.sh`.

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MatheusMartino97/sdd-kit/main/schema/run.schema.json",
+  "title": "sdd-kit run record",
+  "description": "One line of the runs file ($XDG_CONFIG_HOME/sdd-kit/metrics/runs.jsonl): the metrics of one card taken by /sdd-kit:flow up to its record point (end of review, or end of pr on trivial). Written by scripts/run-record.py append.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["run_id", "date", "title", "track", "owner_inputs_after_approval", "stops", "spec_rounds", "review_findings_per_commit", "skills_used", "skills_skipped", "hours_to_draft_pr_green_ci"],
+  "properties": {
+    "run_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "maxLength": 80},
+    "date": {"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 120},
+    "track": {"enum": ["trivial", "fix", "standard", "architecture", "investigation", "incident"]},
+    "owner_inputs_after_approval": {"type": "integer", "minimum": 0, "description": "Times the agent waited for the owner between plan approval (track confirmation on fix and trivial) and the record point. Same definition as outcome.owner_inputs of the review event. Target 0."},
+    "stops": {
+      "type": "array",
+      "description": "One entry per owner input, so its length equals owner_inputs_after_approval (checked by run-record.py).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cause", "avoidable_in_spec"],
+        "properties": {
+          "cause": {"enum": ["fact_not_checked", "write_results_missing", "principle_asked", "autonomy_undefined", "authorization", "always_ask", "scope_change", "environment", "kit_gap", "other"]},
+          "avoidable_in_spec": {"type": "boolean"}
+        }
+      }
+    },
+    "spec_rounds": {"type": "integer", "minimum": 0, "description": "Owner answers after classification up to and including plan approval."},
+    "review_findings_per_commit": {"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "Kept review findings, one number per reviewed commit, in order."},
+    "skills_used": {"$ref": "#/$defs/skills"},
+    "skills_skipped": {"$ref": "#/$defs/skills"},
+    "hours_to_draft_pr_green_ci": {"type": ["number", "null"], "minimum": 0, "description": "Hours from the flow classification event to green CI on the PR head; null when never reached."},
+    "kit": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "card": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "skills": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z0-9-]+:[a-z0-9-]+( --prod)?$"}}
+  }
+}

@@ -1,3 +1,5 @@
 # Valid example of the user config (design 11.2).
 version: 1
 confirm: risky
+quality:
+  page: 00000000-0000-0000-0000-000000000000
