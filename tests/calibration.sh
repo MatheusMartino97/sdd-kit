@@ -168,6 +168,10 @@ cat > "$tmp/own.json" <<JSON
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: 2}')","created_at":"2026-12-14T09:00:00Z"},
  {"body":"$(ev ship in_review standard standard standard '\noutcome: {test_env_bug: 0}')","created_at":"2026-12-14T10:00:00Z"}]},
+ {"card":"f2","comments":[
+ {"body":"$(ev flow captured fix fix fix '')","created_at":"2026-12-14T08:00:00Z"},
+ {"body":"$(ev review in_review fix fix fix '\noutcome: {owner_inputs: 1}')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review fix fix fix '\noutcome: {review_blocker: 0}')","created_at":"2026-12-14T10:00:00Z"}]},
  {"card":"f1","comments":[
  {"body":"$(ev flow captured fix fix fix '')","created_at":"2026-12-14T08:00:00Z"},
  {"body":"$(ev review in_review fix fix fix '\noutcome: {owner_inputs: 7}')","created_at":"2026-12-14T09:00:00Z"}]}]
@@ -181,9 +185,9 @@ cat > "$tmp/own.jsonl" <<'JSONL'
 JSONL
 out="$(python3 "$cal" "$tmp/own.json" --jsonl "$tmp/own.jsonl" 2>"$tmp/own.err")" || fail "owner_inputs case crashed: $(cat "$tmp/own.err")"
 check owner_inputs '
-assert d["owner_inputs_by_track"]=={"standard":6,"fix":7}, d
-assert d["median_owner_inputs_by_track"]=={"standard":1,"fix":7}, d
-assert d["owner_inputs_measured_cards"]==6, d
+assert d["owner_inputs_by_track"]=={"standard":6,"fix":8}, d
+assert d["median_owner_inputs_by_track"]=={"standard":1,"fix":4}, d
+assert d["owner_inputs_measured_cards"]==7, d
 assert d["owner_inputs_unmeasured_by_track"]=={"standard":11}, d
 assert d["review_blockers_by_track"]=={"standard":1,"fix":0}, d
 assert d["rework"]==0, d
