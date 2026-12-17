@@ -103,7 +103,7 @@ grep -qF "A page without marks declares nothing" plugins/sdd-kit/adapters/artifa
 for f in plugins/sdd-kit/scripts/run-record.py plugins/sdd-kit/scripts/quality-page.py; do [ -f "$f" ] || gaps="$gaps $f"; done
 if [ -z "$gaps" ]; then echo "PASS: kit-structure run record (flow 4b)"
 else bad "run record missing in flow or scripts:$gaps"; fi
-# ---- 9. spec rules (first real round): the short plan carries the fact audit, the results table,
+# ---- 10. spec rules (first real round): the short plan carries the fact audit, the results table,
 #         the principles and the autonomy contract; build reviews each commit and runs the gate once
 d=plugins/sdd-kit/skills/design/SKILL.md; b=plugins/sdd-kit/skills/build/SKILL.md; r=plugins/sdd-kit/skills/review/SKILL.md
 pr=plugins/sdd-kit/reference/default-principles.md
