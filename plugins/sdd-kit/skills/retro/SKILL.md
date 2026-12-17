@@ -24,7 +24,7 @@ Default: the current tracker cycle (`cycles` capability), else the last 7 days. 
 
 ## 3. Report (one screen)
 
-- Metrics table: cards, confirmed without change (target >= 80%), reclassified mid-work (<= 15%), changes by reason, review blockers by track, rework, bugs after delivery (<= 10%), median lead time by track (`in_progress` -> `released`; must not worsen vs the previous retro, read from the newest file in `<lessons dir>/retros/`).
+- Metrics table: cards, confirmed without change (target >= 80%), reclassified mid-work (<= 15%), changes by reason, review blockers by track, rework, bugs after delivery (<= 10%), owner inputs after the approved plan by track (sum, median over measured cards, target 0; show `owner_inputs_measured_cards`), median lead time by track (`in_progress` -> `released`; must not worsen vs the previous retro, read from the newest file in `<lessons dir>/retros/`).
 - Deferred items open.
 - Kit-step evidence: cards per track released in the period (feeds design 16.2 "pronto quando").
 

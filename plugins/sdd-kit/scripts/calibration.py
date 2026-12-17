@@ -150,6 +150,7 @@ def summarize(events, stats):
         by_card.setdefault(e["card"], []).append(e)
     cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
+    owner_inputs = {}  # track -> per-card totals, only cards with an owner_inputs key (unknown is not zero)
     for card, evs in by_card.items():
         evs.sort(key=lambda e: ts_key(e.get("ts")))
         ci = next((i for i, e in enumerate(evs) if e.get("confirmed", "none") != "none"), None)
@@ -177,6 +178,9 @@ def summarize(events, stats):
             rework += o.get("rework", 0)
             bugs += o.get("test_env_bug", 0)
         mid_work += moved
+        measured = [e["outcome"]["owner_inputs"] for e in evs if "owner_inputs" in (e.get("outcome") or {})]
+        if measured:
+            owner_inputs.setdefault(track, []).append(sum(measured))
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
         if start and end:
@@ -199,7 +203,10 @@ def summarize(events, stats):
         "test_env_bugs": bugs,
         "bug_rate_pct": pct(bugs),
         "median_lead_time_hours_by_track": {t: round(statistics.median(v), 1) for t, v in lead.items()},
-        "targets": {"confirmed_without_change_pct": ">= 80", "reclassified_mid_work_pct": "<= 15", "bug_rate_pct": "<= 10"},
+        "owner_inputs_by_track": {t: sum(v) for t, v in owner_inputs.items()},
+        "median_owner_inputs_by_track": {t: statistics.median(v) for t, v in owner_inputs.items()},
+        "owner_inputs_measured_cards": sum(len(v) for v in owner_inputs.values()),
+        "targets": {"confirmed_without_change_pct": ">= 80", "reclassified_mid_work_pct": "<= 15", "bug_rate_pct": "<= 10", "median_owner_inputs_by_track": "== 0"},
     }
 
 
