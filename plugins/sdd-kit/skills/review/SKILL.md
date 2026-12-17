@@ -82,7 +82,7 @@ Report as JSON lines {"id","pass","severity":"blocker|major|minor","file","line"
 2. `sdd-kit:silent-failure-hunter` (agent at `<plugin root>/agents/silent-failure-hunter.md`), worktree `-read`.
 3. `sdd-kit:pr-test-analyzer` (agent at `<plugin root>/agents/pr-test-analyzer.md`), worktree `-read`.
 
-For 2 and 3: use the plugin agent type when registered; else start a general-purpose subagent whose prompt is the agent file's body (after its frontmatter). Their prompt carries only the inputs the agent file names (card text, diff file and head SHA, repo rules path, approved plan) plus the default principles path and the worktree `-read` path; their output format is the one in their file. Tag each of their findings with `pass` = the agent name.
+For 2 and 3: use the plugin agent type when registered; else start a general-purpose subagent whose prompt is the agent file's body (after its frontmatter). Their prompt carries only the inputs the agent file names (card text, diff file and head SHA, repo rules path, approved plan) plus the default principles path, given as a second repo rules file, and the worktree `-read` path; their output format is the one in their file. Tag each of their findings with `pass` = the agent name.
 
 ## F3. Validate (independent validator)
 

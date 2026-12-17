@@ -125,7 +125,8 @@ cat > "$tmp/own.json" <<JSON
  {"body":"$(ev review in_review standard standard standard '\noutcome: {review_blocker: 0}')","created_at":"2026-12-14T09:00:00Z"}]},
  {"card":"o4","comments":[
  {"body":"$(ev flow captured standard standard standard '')","created_at":"2026-12-14T08:00:00Z"},
- {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: <n>}')","created_at":"2026-12-14T09:00:00Z"}]}]
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: 2}')","created_at":"2026-12-14T09:00:00Z"},
+ {"body":"$(ev review in_review standard standard standard '\noutcome: {owner_inputs: <n>}')","created_at":"2026-12-14T10:00:00Z"}]}]
 JSON
 out="$(python3 "$cal" "$tmp/own.json" 2>"$tmp/own.err")"
 check owner_inputs '

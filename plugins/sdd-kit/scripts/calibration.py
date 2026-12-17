@@ -47,9 +47,13 @@ def clean_outcome(o, where):
         return {}
     out = {}
     for k, v in o.items():
-        if k == "owner_inputs" and not str(v).strip().isdigit():
-            warn(f"{where}: owner_inputs {v!r} is not an integer; card not measured")
-            continue  # unknown is not zero: the goal of this metric is 0
+        if k == "owner_inputs":
+            try:
+                out[k] = int(v)
+            except (TypeError, ValueError):
+                warn(f"{where}: owner_inputs {v!r} is not an integer; card not measured")
+                out[k] = None  # unknown is not zero: the goal of this metric is 0
+            continue
         out[k] = to_int(v, where)
     return out
 
@@ -185,7 +189,7 @@ def summarize(events, stats):
             bugs += o.get("test_env_bug", 0)
         mid_work += moved
         measured = [e["outcome"]["owner_inputs"] for e in evs if "owner_inputs" in (e.get("outcome") or {})]
-        if measured:
+        if measured and measured[-1] is not None:
             owner_inputs.setdefault(track, []).append(measured[-1])  # cumulative since plan approval: newest wins
         start = next((e for e in evs if e.get("state") == "in_progress" and e.get("ts")), None)
         end = next((e for e in evs if e.get("state") == "released" and e.get("ts")), None)
