@@ -118,12 +118,18 @@ for col in "Resultado" "Conta como feito" "Marcador tipado" "Quem mais lê"; do
   grep -qF "| $col |" "$d" || gaps="$gaps design:column'$col'"
 done
 grep -qF "is not shown for approval" "$d" || gaps="$gaps design:refusal"
-[ -f "$pr" ] || gaps="$gaps $pr:missing"
+grep -qE '^1\. Only what the action did counts\.' "$pr" 2>/dev/null || gaps="$gaps $pr:principle-1"
 for f in "$d" "$b" "$r"; do grep -qF "reference/default-principles.md" "$f" || gaps="$gaps $f:principles"; done
 grep -qF "Contrato de autonomia" "$b" || gaps="$gaps build:contract"
 grep -qF "You review one commit of an sdd-kit build" "$b" || gaps="$gaps build:per-commit-review"
 grep -qF "Once, after the last step (not per commit)" "$b" || gaps="$gaps build:gate-once"
-grep -qF "owner_inputs" "$r" || gaps="$gaps review:owner_inputs"
+grep -qF "one commit per plan step" "$b" || gaps="$gaps build:commit-per-step"
+grep -qF "Stop and ask only on one of its stop conditions" "$b" || gaps="$gaps build:stops-only-by-contract"
+grep -qF "UNREVIEWED" "$b" || gaps="$gaps build:unreviewed"
+grep -qF "owner_inputs: <n>}" "$r" || gaps="$gaps review:owner_inputs-in-event"
+grep -qF "leave \`owner_inputs\` out of the event" "$r" || gaps="$gaps review:owner_inputs-unknown"
+grep -qF "owner_inputs_measured_cards" plugins/sdd-kit/skills/retro/SKILL.md || gaps="$gaps retro:owner_inputs"
+grep -qF "owner_inputs: <n>}" plugins/sdd-kit/adapters/CONTRACT.md || gaps="$gaps CONTRACT:owner_inputs"
 if [ -z "$gaps" ]; then echo "PASS: kit-structure spec rules (plan sections, principles, autonomy, per-commit review)"
 else bad "spec rules gaps:$gaps"; fi
 
