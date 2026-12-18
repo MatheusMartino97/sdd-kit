@@ -29,6 +29,12 @@ exit2 "check-line with id null on a routing line" python3 "$rl" check-line "$(L 
   find_ 2 A f3 major; route 2 A f3 major corrigido false; } > "$tmp/h2.jsonl"
 [ "$(python3 "$rl" decide "$tmp/h2.jsonl" --cap 3 --limpas 2)" = continua ] || fail "a refuted finding flagged sobre_correcao must not be churn"
 
+{ find_ 1 A f1 major; route 1 A f1 major corrigido false; find_ 2 A f1 major; route 2 A f1 major resolvido false; } > "$tmp/h3.jsonl"
+[ "$(python3 "$rl" decide "$tmp/h3.jsonl" --cap 3 --limpas 2)" = continua ] || fail "a later resolvido must not clean an earlier round"
+
+{ L 1 revisor A ran null null null null; L 2 revisor A ran '"y"' '"minor"' '"aberto"' false; route 2 A y major corrigido true; } > "$tmp/h5.jsonl"
+[ "$(python3 "$rl" decide "$tmp/h5.jsonl" --cap 3 --limpas 2)" = convergiu ] || fail "convergiu is checked before churn"
+
 # ---- run-state.sh loop-* wrappers
 git init -q "$tmp/repo"; cd "$tmp/repo"
 hist="$(bash "$rs" dir PR-9)/review-loop/review.jsonl"
