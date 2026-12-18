@@ -38,7 +38,7 @@
 #   run-state.sh deliver <card> <merge sha>       record the delivery (ship 9a); the stop guard lets the session end
 #   run-state.sh end <card>                       clear this card's active marker
 #   run-state.sh show <card>                      print the run state as JSON (for status and resume)
-#   run-state.sh loop-add <card> <loop> '<json line>'
+#   run-state.sh loop-add <card> <loop> --line-file <file>   (or '<json line>'; the file form keeps untrusted ids out of the shell)
 #                                                 append one history line (review-loop.py format) to
 #                                                 <card dir>/review-loop/<loop>.jsonl; exit 2, nothing written, when
 #                                                 the line is invalid. Needs no run (design's goldfish runs before init).
@@ -63,6 +63,9 @@ SCRIPTS = os.environ["SDD_KIT_SCRIPTS"]
 _spec = importlib.util.spec_from_file_location("sddkit_events", os.path.join(SCRIPTS, "events.py"))
 events = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(events)
+_spec = importlib.util.spec_from_file_location("sddkit_review_loop", os.path.join(SCRIPTS, "review-loop.py"))
+rl = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rl)
 
 REASONS = {"hard_gate", "retry_budget", "spec_contradiction", "missing_requirement", "scope_change",
            "risk_area", "needs_decision", "ci_timeout", "merge_conflict", "external_down"}
@@ -475,14 +478,7 @@ def cmd_show(card, rest):
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
 
-LOOP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-
-
-def review_loop():
-    spec = importlib.util.spec_from_file_location("sddkit_review_loop", os.path.join(SCRIPTS, "review-loop.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+LOOP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}\Z")
 
 
 def loop_file(card, rest, nargs):
@@ -495,20 +491,27 @@ def loop_file(card, rest, nargs):
 
 
 def cmd_loop_add(card, rest):
-    d, path = loop_file(card, rest, 2)
-    rl = review_loop()
+    if len(rest) == 3 and rest[1] == "--line-file":
+        d, path = loop_file(card, rest[:1], 1)
+        try:
+            with open(rest[2], encoding="utf-8") as f:
+                text = f.read().strip()
+        except (OSError, UnicodeDecodeError) as e:
+            die(f"loop-add: cannot read {rest[2]!r}: {e}", 2)
+    else:
+        d, path = loop_file(card, rest, 2)
+        text = rest[1]
     try:
-        rl.check_line(rest[1])
+        o = rl.check_line(text)
     except rl.Bad as e:
         die(f"loop-add: {e}", 2)
     os.makedirs(d, exist_ok=True)
     with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(json.loads(rest[1]), ensure_ascii=False) + "\n")
+        f.write(json.dumps(o, ensure_ascii=False) + "\n")
 
 
 def cmd_loop_next(card, rest):
     _, path = loop_file(card, rest, 1)
-    rl = review_loop()
     try:
         lines = rl.load(path)
     except rl.Bad as e:
@@ -518,7 +521,6 @@ def cmd_loop_next(card, rest):
 
 def cmd_loop_decide(card, rest):
     _, path = loop_file(card, rest, None)
-    rl = review_loop()
     try:
         _, cap, limpas = rl.parse_decide([path] + rest[1:])
         word = rl.decide(rl.load(path), cap, limpas)

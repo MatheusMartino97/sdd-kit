@@ -3,7 +3,7 @@
 
 Usage:
   review-loop.py decide <history.jsonl> --cap <n> --limpas <1|2>
-  review-loop.py check-line '<json line>'      validate one history line (run-state.sh loop-add uses it)
+  review-loop.py check-line '<json line>'      validate one history line (run-state.sh loop-add calls check_line())
 
 History: one JSON object per line, keys rodada (int, from 1, no gaps), origem (revisor|roteamento), revisor,
 revisor_status (ran|not_run), id (stable key or null), severidade (blocker|major|minor), estado
@@ -118,6 +118,9 @@ def decide(lines, cap, limpas):
     if not lines:
         return "continua"
     last = max(o["rodada"] for o in lines)
+    for r in range(1, last + 1):
+        if not any(o["rodada"] == r and o["origem"] == "revisor" for o in lines):
+            raise Bad(f"rodada {r} has no `origem: revisor` line (a round nobody reviewed is never clean)")
     if last >= limpas and all(clean(lines, r) for r in range(last - limpas + 1, last + 1)):
         return "convergiu"
     before = {o["id"] for o in lines if o["rodada"] < last and o["id"] is not None}

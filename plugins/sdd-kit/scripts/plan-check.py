@@ -180,9 +180,9 @@ def check(card_text, plan_text, repo=None):
     for t in [l.strip() for l in sec.get("Testes de aceite", []) if l.strip().startswith("- ")]:
         if t[2:].strip().lower().startswith("nenhum"):
             continue
+        rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip()
         d = DEFERRED.search(t)
         if d:
-            rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip()
             stage = d.group(1).strip("`").lower()
             if stage not in STAGES:
                 fails.append(("Testes de aceite", f"unknown stage `{stage}` in `após a review:` ({'|'.join(STAGES)}): {t[:80]}"))
@@ -194,7 +194,6 @@ def check(card_text, plan_text, repo=None):
             fails.append(("Testes de aceite", f"no `sha256: <hex>|pendente` or `após a review: <stage>` in: {t[:80]}"))
             continue
         if repo and m.group(1) != "pendente":
-            rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip()
             full = os.path.join(repo, rel)
             try:
                 with open(full, "rb") as f:
