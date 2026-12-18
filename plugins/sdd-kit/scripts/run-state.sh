@@ -525,7 +525,12 @@ def cmd_loop_decide(card, rest):
     except rl.Bad as e:
         die(f"loop-decide: {e}", 2)
     if word in ("convergiu", "churn", "teto") and os.path.exists(path):
-        os.replace(path, path[:-len(".jsonl")] + "." + now_dt().strftime("%Y%m%dT%H%M%SZ") + ".jsonl")
+        stem, k = path[:-len(".jsonl")] + "." + now_dt().strftime("%Y%m%dT%H%M%SZ"), 0
+        dest = stem + ".jsonl"
+        while os.path.exists(dest):
+            k += 1
+            dest = f"{stem}-{k}.jsonl"
+        os.replace(path, dest)
     print(word)
 
 

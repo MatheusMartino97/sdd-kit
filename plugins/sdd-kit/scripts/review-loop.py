@@ -83,6 +83,8 @@ def load(path):
             text = f.read()
     except OSError as e:
         raise Bad(f"cannot read {path}: {e.strerror}")
+    except UnicodeDecodeError:
+        raise Bad(f"{path} is not UTF-8 text")
     lines, prev = [], 0
     for n, raw in enumerate(text.splitlines(), 1):
         if not raw.strip():
