@@ -80,8 +80,8 @@ One line, then the details:
 goldfish: <preset> <pass|fail> · rounds <n> · blocker <a> · major <b> · not run <c>
 ```
 
-Then: the paraphrase (when comprehension ran), the fixes applied with their source, the `Assumido:` lines added, the questions for the user (one per message, 1-3-1, `Decisão k de n`, through `sdd-kit:grilling`). The caller records the line in its event and asks the approval. This skill appends no event, changes no state and writes nothing outside the document under review.
+Then: the paraphrase (when comprehension ran), the fixes applied with their source, the `Assumido:` lines added, the questions for the user (one per message, 1-3-1, `Decisão k de n`, through `sdd-kit:grilling`). The caller records the line in its event and asks the approval. This skill appends no event, changes no state and writes nothing outside the document under review and its loop history (section 4).
 
 ## Cost
 
-Measured by EGM (2026-11): 20-38k tokens and 30-45 s per reviewer on a mid-size model, reviewers in parallel. Per card: `card` 1 reviewer; `plan` 2-3; `breakdown` 1 + 1 per card; `rfc` 4 per round x up to 3. Before starting, tell the user the ETA (for example "~1-2 min, 3 revisores") and put it in each Agent call's description.
+Measured by EGM (2026-11): 20-38k tokens and 30-45 s per reviewer on a mid-size model, reviewers in parallel. Per card: `card` 1 reviewer; `plan` 2-3; `breakdown` 1 + 1 per card; `rfc` 4 per round x up to 4 (the first round plus 3 extra, `--cap 3`). Before starting, tell the user the ETA (for example "~1-2 min, 3 revisores") and put it in each Agent call's description.
