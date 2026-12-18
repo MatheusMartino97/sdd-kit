@@ -6,6 +6,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 rl="$root/plugins/sdd-kit/scripts/review-loop.py"
 rs="$root/plugins/sdd-kit/scripts/run-state.sh"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export XDG_STATE_HOME="$tmp/state" XDG_CONFIG_HOME="$tmp/cfg"; unset SDD_KIT_CONFIG SDD_KIT_PROJECT_CONFIG
 fail() { echo "FAIL: review-loop: $1"; exit 1; }
 
 # L <rodada> <origem> <revisor> <status> <id|null> <severidade|null> <estado|null> <sobre_correcao|null>
@@ -20,9 +21,9 @@ expect() { # expect <word> <file> <cap> <limpas>
   [ "$code" = 0 ] && [ "$out" = "$1" ] || fail "case $n ($2): expected '$1' exit 0, got '$out' exit $code"
 }
 invalid() { # invalid <label> <args...>
-  local code=0; n=$((n + 1))
-  python3 "$rl" "${@:2}" >/dev/null 2>&1 || code=$?
-  [ "$code" = 2 ] || fail "case $n ($1): expected exit 2, got $code"
+  local code=0 err; n=$((n + 1))
+  err=$(python3 "$rl" "${@:2}" 2>&1 >/dev/null) || code=$?
+  [ "$code" = 2 ] && grep -q '^review-loop: ' <<<"$err" || fail "case $n ($1): expected exit 2 and 'review-loop: <problem>', got $code: $err"
 }
 f() { cat > "$tmp/$1.jsonl"; echo "$tmp/$1.jsonl"; }
 
@@ -63,6 +64,13 @@ $(find_ 2 A f1 major)
 $(route 2 A f1 major corrigido true)
 EOF
 ); expect continua "$h" 3 2                                # churn needs a new finding
+h=$(f routesev <<EOF
+$(find_ 1 A f1 major)
+$(route 1 A f1 major corrigido false)
+$(find_ 2 A f2 major)
+$(route 2 A f2 minor corrigido true)
+EOF
+); expect continua "$h" 3 2                                # churn reads the routing line's severity
 h=$(f minorchurn <<EOF
 $(find_ 1 A f1 major)
 $(route 1 A f1 major corrigido false)
@@ -130,12 +138,14 @@ printf '{"rodada": 1, "origem": "revisor"}\n' > "$tmp/i2.jsonl"; invalid "missin
 L 1 revisor A ran '"x"' '"high"' '"aberto"' false > "$tmp/i3.jsonl"; invalid "severity out of list" decide "$tmp/i3.jsonl" --cap 3 --limpas 2
 L 1 revisor A ran '"x"' '"major"' '"aberto"' '"yes"' > "$tmp/i4.jsonl"; invalid "sobre_correcao not bool" decide "$tmp/i4.jsonl" --cap 3 --limpas 2
 L 1 auditor A ran null null null null > "$tmp/i5.jsonl"; invalid "origem out of list" decide "$tmp/i5.jsonl" --cap 3 --limpas 2
+L 1 revisor A ran '"x"' '"major"' '"feito"' false > "$tmp/i11.jsonl"; invalid "estado out of list" decide "$tmp/i11.jsonl" --cap 3 --limpas 2
 L 1 revisor A maybe null null null null > "$tmp/i6.jsonl"; invalid "status out of list" decide "$tmp/i6.jsonl" --cap 3 --limpas 2
 L 1 revisor A ran '"x"' null '"aberto"' false > "$tmp/i7.jsonl"; invalid "null outside the id:null line" decide "$tmp/i7.jsonl" --cap 3 --limpas 2
 L 1 revisor A ran null '"major"' null null > "$tmp/i8.jsonl"; invalid "value on the id:null line" decide "$tmp/i8.jsonl" --cap 3 --limpas 2
 clean 2 A > "$tmp/i9.jsonl"; invalid "rodada starts at 2" decide "$tmp/i9.jsonl" --cap 3 --limpas 2
 { clean 1 A; clean 3 A; } > "$tmp/i10.jsonl"; invalid "rodada skips" decide "$tmp/i10.jsonl" --cap 3 --limpas 2
 invalid "--limpas 3" decide "$ok" --cap 3 --limpas 3
+invalid "--limpas 0" decide "$ok" --cap 3 --limpas 0
 invalid "--limpas missing" decide "$ok" --cap 3
 invalid "--cap missing" decide "$ok" --limpas 2
 invalid "--cap negative" decide "$ok" --cap -1 --limpas 2
@@ -162,6 +172,14 @@ bash "$rs" loop-add PR-7 review "$(clean 3 A)"
 [ ! -f "$hist" ] || fail "loop-decide must archive the history on convergiu"
 ls "$(dirname "$hist")"/review.*.jsonl >/dev/null 2>&1 || fail "the archived history must be kept"
 [ "$(bash "$rs" loop-next PR-7 review)" = 1 ] || fail "after an archive the next loop starts at round 1"
+for w in churn teto; do                                     # churn and teto also end the loop
+  bash "$rs" loop-add PR-7 "loop-$w" "$(find_ 1 A f1 major)"
+  bash "$rs" loop-add PR-7 "loop-$w" "$(route 1 A f1 major corrigido false)"
+  bash "$rs" loop-add PR-7 "loop-$w" "$(find_ 2 A f2 major)"
+  bash "$rs" loop-add PR-7 "loop-$w" "$(route 2 A f2 major corrigido "$([ $w = churn ] && echo true || echo false)")"
+  [ "$(bash "$rs" loop-decide PR-7 "loop-$w" --cap 1 --limpas 2)" = "$w" ] || fail "loop-decide must print $w"
+  [ "$(bash "$rs" loop-next PR-7 "loop-$w")" = 1 ] || fail "loop-decide must archive the history on $w"
+done
 code=0; bash "$rs" loop-decide PR-7 review --cap 3 --limpas 7 >/dev/null 2>&1 || code=$?
 [ "$code" = 2 ] || fail "loop-decide must pass exit 2 through, got $code"
 code=0; bash "$rs" loop-next '../x' review >/dev/null 2>&1 || code=$?
