@@ -38,7 +38,17 @@
 #   run-state.sh deliver <card> <merge sha>       record the delivery (ship 9a); the stop guard lets the session end
 #   run-state.sh end <card>                       clear this card's active marker
 #   run-state.sh show <card>                      print the run state as JSON (for status and resume)
-# Exit 64: usage error.
+#   run-state.sh loop-add <card> <loop> '<json line>'
+#                                                 append one history line (review-loop.py format) to
+#                                                 <card dir>/review-loop/<loop>.jsonl; exit 2, nothing written, when
+#                                                 the line is invalid. Needs no run (design's goldfish runs before init).
+#   run-state.sh loop-next <card> <loop>          print the next round number (highest rodada + 1; 1 with no history)
+#   run-state.sh loop-decide <card> <loop> --cap <n> --limpas <1|2>
+#                                                 run review-loop.py decide on that history, print its word, pass its
+#                                                 exit (2 = invalid history or options); on convergiu, churn or teto
+#                                                 archive the file as <loop>.<UTC stamp>.jsonl so the next loop
+#                                                 starts at round 1. <loop> = [a-z0-9-]+.
+# Exit 64: usage error (also an invalid card or loop name).
 set -euo pipefail
 common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "run-state: not inside a git repository" >&2; exit 64; }
 SDD_KIT_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -465,10 +475,64 @@ def cmd_show(card, rest):
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
 
+LOOP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+
+
+def review_loop():
+    spec = importlib.util.spec_from_file_location("sddkit_review_loop", os.path.join(SCRIPTS, "review-loop.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def loop_file(card, rest, nargs):
+    if len(rest) < 1 or not LOOP_RE.match(rest[0]):
+        die(f"invalid loop name {(rest[0] if rest else '')!r}: use [a-z0-9-]+")
+    if nargs is not None and len(rest) != nargs:
+        die(f"wrong number of arguments: {' '.join(rest)!r}")
+    d = os.path.join(cdir(card), "review-loop")
+    return d, os.path.join(d, rest[0] + ".jsonl")
+
+
+def cmd_loop_add(card, rest):
+    d, path = loop_file(card, rest, 2)
+    rl = review_loop()
+    try:
+        rl.check_line(rest[1])
+    except rl.Bad as e:
+        die(f"loop-add: {e}", 2)
+    os.makedirs(d, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(json.loads(rest[1]), ensure_ascii=False) + "\n")
+
+
+def cmd_loop_next(card, rest):
+    _, path = loop_file(card, rest, 1)
+    rl = review_loop()
+    try:
+        lines = rl.load(path)
+    except rl.Bad as e:
+        die(f"loop-next: {e}", 2)
+    print(max((o["rodada"] for o in lines), default=0) + 1)
+
+
+def cmd_loop_decide(card, rest):
+    _, path = loop_file(card, rest, None)
+    rl = review_loop()
+    try:
+        _, cap, limpas = rl.parse_decide([path] + rest[1:])
+        word = rl.decide(rl.load(path), cap, limpas)
+    except rl.Bad as e:
+        die(f"loop-decide: {e}", 2)
+    if word in ("convergiu", "churn", "teto") and os.path.exists(path):
+        os.replace(path, path[:-len(".jsonl")] + "." + now_dt().strftime("%Y%m%dT%H%M%SZ") + ".jsonl")
+    print(word)
+
+
 def main(argv):
     if not argv:
         die("usage: run-state.sh <session-start|session-end|session-show|dir|init|mark|result|verify|counter|block|"
-            "deliver|end|show> ...")
+            "deliver|end|show|loop-add|loop-next|loop-decide> ...")
     sub = argv[0]
     sess = {"session-start": cmd_session_start, "session-end": cmd_session_end, "session-show": cmd_session_show}
     if sub in sess:
@@ -480,7 +544,8 @@ def main(argv):
         print(cdir(card))
         return
     fn = {"init": cmd_init, "mark": cmd_mark, "result": cmd_result, "verify": cmd_verify, "counter": cmd_counter,
-          "block": cmd_block, "deliver": cmd_deliver, "end": cmd_end, "show": cmd_show}.get(sub)
+          "block": cmd_block, "deliver": cmd_deliver, "end": cmd_end, "show": cmd_show,
+          "loop-add": cmd_loop_add, "loop-next": cmd_loop_next, "loop-decide": cmd_loop_decide}.get(sub)
     if not fn:
         die(f"unknown subcommand {sub!r}")
     fn(card, rest)
