@@ -83,7 +83,7 @@ Rules:
 
 ### 4. Approve and record
 
-1. Show, per card: the plan, the goldfish line and paraphrase, the `Assumido:` list, the scope cuts proposed, the open decisions. Ask `Aprovo o plano?` (`Sim` / `Ajustar` / `Subir para architecture`); in a batch, one question for all: `Aprovo os planos?` (`Sim, todos` / `Sim, menos <cards>` / `Ajustar <card>`). Decisions are asked first, one per message, then the approval. Iterate on `Ajustar` until a clear yes. Only a yes from the user in this session counts.
+1. Freshness first (`sdd-kit:goldfish` section 5): humanize pass, `plan-check.py`, and a new goldfish call for a plan that changed after its last round. Show, per card: the plan, the goldfish line and paraphrase, the `Assumido:` list, the scope cuts proposed, the open decisions. Ask `Aprovo o plano?` (`Sim` / `Ajustar` / `Subir para architecture`); in a batch, one question for all: `Aprovo os planos?` (`Sim, todos` / `Sim, menos <cards>` / `Ajustar <card>`). Decisions are asked first, one per message, then the approval. Iterate on `Ajustar` until a clear yes. Only a yes from the user in this session counts.
 2. Per approved card, with `plan-check.py` and the goldfish green: write the plan text exactly as it will be posted between the markers to a scratch file outside the repo; `hash` = `python3 <plugin root>/scripts/events.py plan-hash < <file>` (normalized text, CONTRACT Plan block). Never hash by hand: build and review compare with the same command.
 3. Post ONE `comment` on the card:
 
@@ -123,12 +123,13 @@ Decisions the RFC needs from the user follow the planning questions rule (`sdd-k
 
 ### 3. Design review (independent, design 9.2)
 
-Run `sdd-kit:goldfish rfc <RFC file at a fixed SHA> <card id>`: zoom-out (with the false-compromise check), comprehension, design critic, and implementation readiness on section 7 (slices independently shippable, zero decisions left). Each reviewer gets only the card text, the RFC file, the repo rules file and the ADRs the RFC cites. Rounds by `review-loop.py decide` (loop `goldfish-rfc-<call stamp>`, `--limpas 2`, `--cap 3`; goldfish stop rule). Fix what is in scope; scope, contract, stored-data and security findings become decisions asked with `Aprovo o RFC?`; an unresolved blocker loops back to 2.
+Run `sdd-kit:goldfish rfc <RFC file at a fixed SHA> <card id>`: zoom-out (with the false-compromise check), comprehension, design critic, and implementation readiness on section 7 (slices independently shippable, zero decisions left). Each reviewer gets only the card text, the RFC file, the repo rules file and the ADRs the RFC cites. Rounds by `review-loop.py decide` (loop `goldfish-rfc-<call stamp>`, `--limpas 1`, `--cap 3`, `--estagnacao 3`; goldfish stop rule: the first round with no open blocker or major ends the review; `estagnou` or `teto` offers the user to stop). Fix what is in scope; scope, contract, stored-data and security findings become decisions asked with `Aprovo o RFC?`; an unresolved blocker loops back to 2.
 
 ### 4. Decide and record
 
-1. Ask the user `Aprovo o RFC?`. Only the user's yes counts.
+1. Freshness first (`sdd-kit:goldfish` section 5): humanize pass on the RFC, then a new goldfish call when the RFC changed after the last round (fixes, decisions of the user written in, the humanize pass). Then ask the user `Aprovo o RFC?`. Only the user's yes counts.
 2. Yes: write the ADR (Contexto, Decisão, Consequências, Status `accepted`, link to the RFC; an ADR replaced by this one gets `superseded by <new>` and stays). RFC status line `aprovado <date>`.
 3. Ship the docs PR through `sdd-kit:pr` and `sdd-kit:ship` 9a (merge approval as usual; no production step for docs).
-4. After `sdd-kit:ship` 9a returns to this run: `comment` on the card with the RFC and ADR links (no second event; the run's event was posted at RFC start).
+3a. Publish (`rfc_publish` set in the project config): ask `Publico o RFC em <doc_tool> (<location>)?` every time, also when an earlier version was published; only a yes from the user in this session counts. Yes: `publish_doc` (doc adapter of `rfc_publish.doc_tool`) with the RFC as merged, passing `existing` when the card already carries a published link; add the URL to the RFC links comment of step 4. No, or `rfc_publish` absent: skip and say so in one line. A `publish_doc` error: show it and go on; the docs PR is the record.
+4. After `sdd-kit:ship` 9a returns to this run: `comment` on the card with the RFC and ADR links (and the published URL, when step 3a published) (no second event; the run's event was posted at RFC start).
 5. Next: `sdd-kit:breakdown <card>` to cut child cards from section 7 (link kind `parent`). The parent stays `in_progress` until its children close (design 5.1).

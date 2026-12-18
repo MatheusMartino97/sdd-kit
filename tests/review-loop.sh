@@ -15,9 +15,9 @@ clean() { L "$1" revisor "$2" ran null null null null; }                       #
 find_() { L "$1" revisor "$2" ran "\"$3\"" "\"$4\"" '"aberto"' false; }       # reviewer finding
 route() { L "$1" roteamento "$2" ran "\"$3\"" "\"$4\"" "\"$5\"" "$6"; }        # routing line
 n=0
-expect() { # expect <word> <file> <cap> <limpas>
+expect() { # expect <word> <file> <cap> <limpas> [estagnacao]
   local out code=0; n=$((n + 1))
-  out=$(python3 "$rl" decide "$2" --cap "$3" --limpas "$4" 2>&1) || code=$?
+  out=$(python3 "$rl" decide "$2" --cap "$3" --limpas "$4" ${5:+--estagnacao "$5"} 2>&1) || code=$?
   [ "$code" = 0 ] && [ "$out" = "$1" ] || fail "case $n ($2): expected '$1' exit 0, got '$out' exit $code"
 }
 invalid() { # invalid <label> <args...>
@@ -81,6 +81,18 @@ EOF
 { for r in 1 2 3 4; do find_ $r A "f$r" major; route $r A "f$r" major corrigido false; done; } > "$tmp/cap.jsonl"
 expect teto "$tmp/cap.jsonl" 3 2
 expect continua "$tmp/cap.jsonl" 4 2
+
+# ---- estagnou (only with --estagnacao): none of the last n rounds beat the best serious count before them
+stag() { local r=1 k c; for c in "$@"; do for k in $(seq 1 "$c"); do find_ $r A "r$r-$k" major; route $r A "r$r-$k" major corrigido false; done
+  [ "$c" = 0 ] && clean $r A; r=$((r + 1)); done; }
+stag 6 7 6 6 > "$tmp/stag.jsonl"
+expect estagnou "$tmp/stag.jsonl" 9 2 3
+expect continua "$tmp/stag.jsonl" 9 2                      # without the flag the rule is off
+stag 8 7 6 6 > "$tmp/drop.jsonl"; expect continua "$tmp/drop.jsonl" 9 2 3   # it dropped in the window
+stag 6 6 6 > "$tmp/short.jsonl"; expect continua "$tmp/short.jsonl" 9 2 3   # needs n+1 rounds
+stag 6 7 6 6 > "$tmp/stagcap.jsonl"; expect estagnou "$tmp/stagcap.jsonl" 3 2 3   # estagnou beats teto
+stag 2 0 > "$tmp/stagclean.jsonl"; expect convergiu "$tmp/stagclean.jsonl" 9 1 3
+invalid "--estagnacao 0" decide "$tmp/stag.jsonl" --cap 3 --limpas 2 --estagnacao 0
 
 # ---- order between rules
 h=$(f convcap <<EOF
@@ -172,6 +184,10 @@ bash "$rs" loop-add PR-7 review "$(clean 3 A)"
 [ ! -f "$hist" ] || fail "loop-decide must archive the history on convergiu"
 ls "$(dirname "$hist")"/review.*.jsonl >/dev/null 2>&1 || fail "the archived history must be kept"
 [ "$(bash "$rs" loop-next PR-7 review)" = 1 ] || fail "after an archive the next loop starts at round 1"
+bash "$rs" loop-add PR-7 loop-estagnou "$(find_ 1 A f1 major)"
+bash "$rs" loop-add PR-7 loop-estagnou "$(find_ 2 A f2 major)"
+[ "$(bash "$rs" loop-decide PR-7 loop-estagnou --cap 3 --limpas 2 --estagnacao 1)" = estagnou ] || fail "loop-decide must pass --estagnacao"
+[ "$(bash "$rs" loop-next PR-7 loop-estagnou)" = 1 ] || fail "loop-decide must archive the history on estagnou"
 for w in churn teto; do                                     # churn and teto also end the loop
   bash "$rs" loop-add PR-7 "loop-$w" "$(find_ 1 A f1 major)"
   bash "$rs" loop-add PR-7 "loop-$w" "$(route 1 A f1 major corrigido false)"

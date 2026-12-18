@@ -43,9 +43,9 @@
 #                                                 <card dir>/review-loop/<loop>.jsonl; exit 2, nothing written, when
 #                                                 the line is invalid. Needs no run (design's goldfish runs before init).
 #   run-state.sh loop-next <card> <loop>          print the next round number (highest rodada + 1; 1 with no history)
-#   run-state.sh loop-decide <card> <loop> --cap <n> --limpas <1|2>
+#   run-state.sh loop-decide <card> <loop> --cap <n> --limpas <1|2> [--estagnacao <n>]
 #                                                 run review-loop.py decide on that history, print its word, pass its
-#                                                 exit (2 = invalid history or options); on convergiu, churn or teto
+#                                                 exit (2 = invalid history or options); on convergiu, churn, estagnou or teto
 #                                                 archive the file as <loop>.<UTC stamp>.jsonl so the next loop
 #                                                 starts at round 1. <loop> = [a-z0-9-]+.
 # Exit 64: usage error (also an invalid card or loop name).
@@ -549,16 +549,16 @@ def cmd_loop_next(card, rest):
 def cmd_loop_decide(card, rest):
     rl = load_rl("loop-decide")
     _, path = loop_file(card, rest, None)
-    if any(not rest[j].startswith("-") and rest[j - 1] not in ("--cap", "--limpas") for j in range(1, len(rest))):
-        die("loop-decide takes <card> <loop> --cap <n> --limpas <1|2>", 2)
+    if any(not rest[j].startswith("-") and rest[j - 1] not in ("--cap", "--limpas", "--estagnacao") for j in range(1, len(rest))):
+        die("loop-decide takes <card> <loop> --cap <n> --limpas <1|2> [--estagnacao <n>]", 2)
     try:
-        _, cap, limpas = rl.parse_decide([path] + rest[1:])
+        _, cap, limpas, estagnacao = rl.parse_decide([path] + rest[1:])
         if not os.path.exists(path):
             raise rl.Bad(f"no history for loop {rest[0]!r} (loop-add the round's lines first)")
-        word = rl.decide(rl.load(path), cap, limpas)
+        word = rl.decide(rl.load(path), cap, limpas, estagnacao)
     except rl.Bad as e:
         die(f"loop-decide: {e}", 2)
-    if word in ("convergiu", "churn", "teto"):
+    if word in ("convergiu", "churn", "estagnou", "teto"):
         stem, k = path[:-len(".jsonl")] + "." + now_dt().strftime("%Y%m%dT%H%M%SZ"), 0
         dest = stem + ".jsonl"
         while os.path.exists(dest):

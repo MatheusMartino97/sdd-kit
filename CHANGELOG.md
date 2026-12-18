@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+Lessons of a real `architecture` session (RFC reviewed in 27 goldfish rounds, 14 cards on Linear).
+
+- Goldfish stops sooner: the `rfc` preset ends at the first round with no open blocker or major (`--limpas 1`). `review-loop.py decide --estagnacao <n>` adds the word `estagnou` (none of the last n rounds beat the lowest blocker + major count before them); goldfish passes `--estagnacao 3` and offers the user to stop, like `teto`. Other loops keep their rules.
+- Freshness before approval: the goldfish report carries `doc <hash>`; before `Aprovo o plano?`, `Aprovo o RFC?` or `Aprovo a quebra?` the caller runs the humanize pass (`reference/default-principles.md`) and a new goldfish call when the document changed after the last round, also after the user's decisions.
+- Breakdown creates the cards straight away when the source was already approved and its delivery section lists every card with criteria; card numbers follow the source, and children of a parent that takes `.0` start at `.1`.
+- Pending external approval: `aprovação externa: <papel> · <o quê> · pendente|aprovada <data>` under `## Dependências` and the kit label `aguarda-aprovacao`; flow, plan-cycle and unattended eligibility do not start build while one is pending.
+- Publish an approved RFC: project field `rfc_publish {doc_tool, location}`, doc operation `publish_doc` (Notion first), asked every time before publishing.
+- `/sdd-kit:retro sessão`: went well, went wrong, learned; lessons about the kit only, a numbered list with every item written out.
+
 ## 0.6.0
 
 - One stop rule for every autonomous review loop (full and light review, the per-commit review and the security checks of build, QA, goldfish, the RFC review of design): `review-loop.py decide` over an append-only history of rounds prints `convergiu`, `churn`, `teto` or `continua`. Converges after 2 consecutive clean rounds (`--limpas 1` for the goldfish presets card, plan and breakdown), at most 3 extra rounds; a clean round is judged before the fixes, with every expected reviewer run; churn is a new blocker or major sitting on a fix of the previous round. `run-state.sh loop-add`, `loop-next` and `loop-decide` keep the history in the card's run directory (the only path the hard gate allows there) and archive it when a loop ends. A `minor` never opens a round.

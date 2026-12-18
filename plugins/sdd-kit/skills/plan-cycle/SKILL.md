@@ -30,7 +30,7 @@ One table, in the output language:
 - What enters: carry-over first, then by due date, priority, dependency order. Capacity: the last cycle's delivered count by default (say it); the user may change it in the approval. No history: propose and say the assumption.
 - Order = the `#` column; it becomes the card's priority where the tracker has one.
 - Owner: `agente` (an agent session of the user executes it: `trivial`, `fix`, or `standard` whose newest event carries `checks: ready-check pass · goldfish card pass`; the approved plan is a precondition of build, given in step 5) or a person (ask who; never guess a name). `architecture` and `incident` cards are proposed with a person.
-- Left out: list each ready card not entering, with the reason.
+- Left out: list each ready card not entering, with the reason. A card with an `aprovação externa: ... · pendente` line enters only when the approval is due inside the cycle and the user says so; its row says `aguarda aprovação externa: <o que>`.
 
 Ask `Aprovo o ciclo?` (`Sim` / `Ajustar`). Iterate until a clear yes.
 

@@ -2,7 +2,7 @@
 """Stop rule of every autonomous review loop of the kit, over an append-only history of rounds.
 
 Usage:
-  review-loop.py decide <history.jsonl> --cap <n> --limpas <1|2>
+  review-loop.py decide <history.jsonl> --cap <n> --limpas <1|2> [--estagnacao <n>]
   review-loop.py check-line '<json line>'      validate one history line (run-state.sh loop-add calls check_line())
 
 History: one JSON object per line, keys rodada (int, from 1, no gaps), origem (revisor|roteamento), revisor,
@@ -13,6 +13,8 @@ not run) has severidade, estado and sobre_correcao null; null is valid only ther
 decide prints one word and exits 0, by the first rule that holds:
   convergiu  the last --limpas rounds are clean and consecutive
   churn      the last round has a new blocker or major finding whose routing line has sobre_correcao true
+  estagnou   only with --estagnacao <n>: none of the last <n> rounds beat the lowest count of serious findings (blocker
+             or major, discounting resolved ids as below) of the rounds before them, and the last count is > 0
   teto       the highest rodada minus 1 is >= --cap
   continua   otherwise; also for an empty history or a path that does not exist yet
 Round r is clean when every expected reviewer (the revisor names of round 1 plus those of round r) has a `ran`
@@ -124,7 +126,14 @@ def clean(lines, r):
                    for o in here)
 
 
-def decide(lines, cap, limpas):
+def serious(lines, r):
+    resolved = {o["id"] for o in lines if o["origem"] == "roteamento" and o["estado"] == "resolvido"
+                and o["rodada"] <= r}
+    return len({o["id"] for o in lines if o["rodada"] == r and o["origem"] == "revisor"
+                and o["severidade"] in SERIOUS and o["id"] not in resolved})
+
+
+def decide(lines, cap, limpas, estagnacao=0):
     if not lines:
         return "continua"
     last = max(o["rodada"] for o in lines)
@@ -137,6 +146,11 @@ def decide(lines, cap, limpas):
     if any(o["rodada"] == last and o["origem"] == "roteamento" and o["sobre_correcao"] is True
            and o["estado"] != "resolvido" and o["severidade"] in SERIOUS and o["id"] not in before for o in lines):
         return "churn"
+    if estagnacao and last > estagnacao:
+        best = min(serious(lines, r) for r in range(1, last - estagnacao + 1))
+        window = [serious(lines, r) for r in range(last - estagnacao + 1, last + 1)]
+        if window[-1] > 0 and min(window) >= best:
+            return "estagnou"
     if last - 1 >= cap:
         return "teto"
     return "continua"
@@ -146,7 +160,7 @@ def parse_decide(argv):
     pos, opts, i = [], {}, 0
     while i < len(argv):
         a = argv[i]
-        if a in ("--cap", "--limpas"):
+        if a in ("--cap", "--limpas", "--estagnacao"):
             if i + 1 >= len(argv) or a in opts:
                 raise Bad(f"{a} needs one value")
             opts[a] = argv[i + 1]
@@ -168,7 +182,15 @@ def parse_decide(argv):
         raise Bad("--cap must be >= 0")
     if opts["--limpas"] not in ("1", "2"):
         raise Bad("--limpas must be 1 or 2")
-    return pos[0], cap, int(opts["--limpas"])
+    estagnacao = 0
+    if "--estagnacao" in opts:
+        try:
+            estagnacao = int(opts["--estagnacao"])
+        except ValueError:
+            raise Bad("--estagnacao must be an integer")
+        if estagnacao < 1:
+            raise Bad("--estagnacao must be >= 1")
+    return pos[0], cap, int(opts["--limpas"]), estagnacao
 
 
 def main(argv):
@@ -176,8 +198,8 @@ def main(argv):
         if not argv:
             raise Bad("need a subcommand: decide | check-line")
         if argv[0] == "decide":
-            path, cap, limpas = parse_decide(argv[1:])
-            print(decide(load(path), cap, limpas))
+            path, cap, limpas, estagnacao = parse_decide(argv[1:])
+            print(decide(load(path), cap, limpas, estagnacao))
             return 0
         if argv[0] == "check-line":
             if len(argv) != 2:

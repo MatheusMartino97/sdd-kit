@@ -26,4 +26,4 @@
 | `create_milestone` | `save_milestone(project=<scope>, name, targetDate?)` | Returns the id; cards get `projectMilestone` via `update_card(milestone)` |
 | `store_evidence` | `prepare_attachment_upload(issue, filename, contentType, size)` -> `curl -X PUT --data-binary @file` with every returned header verbatim within 60 s -> `create_attachment_from_upload(issue, assetUrl, title)` | `evidence: local` -> copy to `~/.local/share/sdd-kit/evidence/<repo>/<card>/` instead and return the path |
 
-Labels used by the kit: `blocked`, `sdd-kit:<track>` (optional, for filtering), always through `ensure_label`.
+Labels used by the kit: `blocked`, `aguarda-aprovacao` (a card waits on an approval outside the card flow, card-template Pending external approval), `sdd-kit:<track>` (optional, for filtering), always through `ensure_label`.

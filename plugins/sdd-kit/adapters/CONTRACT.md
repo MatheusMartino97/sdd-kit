@@ -1,6 +1,6 @@
 # Adapter contract
 
-Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from the project config (`.sdd-kit.yml` or its out-of-repo copy, `reference/config.md`): `tracker` -> `adapters/<tracker>/ADAPTER.md` (`none` = PR-only mode: the PR is the card), `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`, `upstream.doc_tool` (or user `ideas.doc_tool`) -> `adapters/<doc_tool>/ADAPTER.md`. Agenda -> `adapters/gcal/ADAPTER.md`; page -> `adapters/artifacts/ADAPTER.md`.
+Read before any card, code or deploy operation. Skills call operations by the names below; never call a tool directly from a skill. Resolve the adapter from the project config (`.sdd-kit.yml` or its out-of-repo copy, `reference/config.md`): `tracker` -> `adapters/<tracker>/ADAPTER.md` (`none` = PR-only mode: the PR is the card), `code_host` -> `adapters/<code_host>/ADAPTER.md`, `deploy.<env>.kind` -> `adapters/deploy/ADAPTER.md`, `upstream.doc_tool` (or user `ideas.doc_tool`) -> `adapters/<doc_tool>/ADAPTER.md`; `rfc_publish.doc_tool` -> `adapters/<doc_tool>/ADAPTER.md` for `publish_doc` only. Agenda -> `adapters/gcal/ADAPTER.md`; page -> `adapters/artifacts/ADAPTER.md`.
 
 ## Types
 
@@ -38,7 +38,7 @@ Unattended run (user `autonomy: unattended`): every stop above also appends one 
 | card | `list_comments` | id, marker? | Comment[] (oldest first) |
 | card | `link` / `list_links` | from, to, kind / id | - / Link[] |
 | card | `store_evidence` | card, file, type | url |
-| card | `ensure_label` | name | `exists` or `created`. Only kit labels (`blocked`, `sdd-kit:<track>`). Creating one: attended -> after the user's yes; unattended -> never, return `capability_missing` (the event says it) |
+| card | `ensure_label` | name | `exists` or `created`. Only kit labels (`blocked`, `aguarda-aprovacao`, `sdd-kit:<track>`). Creating one: attended -> after the user's yes; unattended -> never, return `capability_missing` (the event says it) |
 | code | `open_pr` / `update_pr` | branch, title, body, draft? / pr, fields | PR. Call `find_pr_by_branch` first: an open PR for the branch -> `update_pr`, never a second `open_pr` |
 | code | `find_pr_by_branch` | branch | PR (newest, any state) or null |
 | code | `set_pr_draft` | pr, bool | - (no-op when already in that state) |
@@ -64,6 +64,7 @@ Unattended run (user `autonomy: unattended`): every stop above also appends one 
 | doc | `doc_comment` / `list_doc_comments` | id, body / id, marker? | comment_id / Comment[] (oldest first) |
 | doc | `link_doc` / `list_doc_links` | doc, card / doc | - / CardRef[] (writes both sides) |
 | doc | `share_readonly` | id | url |
+| doc | `publish_doc` | title, markdown, location (`rfc_publish.location`), existing? (url of an earlier publish of the same document) | {url, id}. Creates one page under `location` with the whole markdown, or replaces the content of `existing`. Never runs without the user's yes for this publish in this session (the caller asks; design 3.2) |
 | agenda | `list_events` | interval | {start, end, busy, title?}[] |
 | page | `publish_page` / `update_page` / `read_page_state` | html / slug, html / slug | {url, version, slug} / {url, version} / marks |
 

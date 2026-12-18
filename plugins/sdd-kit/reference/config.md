@@ -26,6 +26,7 @@ The schema ships inside the plugin at `<plugin root>/schema/`.
 | `authorized_actors` | card adapter's whoami + admin/maintain/write actors | Whose kit comments on the card tool count (CONTRACT, Authorized authors), in that tool's identity: GitHub logins (tracker none), `linear:<user id>`, `notion:<user id>` |
 | `code_authors` | code adapter's whoami + admin/maintain/write on the repo | Code-host logins whose PRs get execution permission (review runs code, QA starts the app) and whose PR comments count when the card tool is not the code host |
 | `ci` | `{wait_minutes: 30, poll_seconds: 60}` | `wait_ci` limits; past `wait_minutes` -> `blocked: ci_timeout` |
+| `rfc_publish` | absent (no publish step) | `{doc_tool: notion, location: <page or database id or URL>}`: where `/sdd-kit:design` publishes an approved RFC, through the doc adapter's `publish_doc`, always after the user's yes. A new destination is a new adapter, not a new field |
 | `planning` | `{max_decisions: 7}` | Decisions asked per card or doc; the rest become `Assumido:` lines for one batch approval |
 | `deploy.<env>.timeout_minutes` | `30` | The deploy command is killed after it -> `timeout` |
 

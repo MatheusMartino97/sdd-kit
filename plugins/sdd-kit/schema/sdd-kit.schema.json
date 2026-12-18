@@ -265,6 +265,26 @@
         }
       }
     },
+    "rfc_publish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "doc_tool",
+        "location"
+      ],
+      "description": "Where /sdd-kit:design publishes an approved RFC, after the user's yes each time.",
+      "properties": {
+        "doc_tool": {
+          "enum": [
+            "notion"
+          ]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "domain": {
       "enum": [
         "off",

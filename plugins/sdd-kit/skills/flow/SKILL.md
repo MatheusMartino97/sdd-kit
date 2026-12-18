@@ -45,7 +45,7 @@ Follow tracks.md: hard rules, proposal line, one-click confirmation. Never go be
 | Kit state | Next |
 |---|---|
 | `captured`, `ready`, `in_cycle` | groom, then design (`standard`, `architecture`) per the track; attended only |
-| `planned` | `sdd-kit:build` (first entry); skip groom and design and never re-ask the track (`confirmed` holds it). `fix` and `trivial` may arrive `planned` straight from groom or breakdown |
+| `planned` | a `## Dependências` line `aprovação externa: ... · pendente` (card-template, Pending external approval): stop before build, name the approval and ask whether it came; yes -> update the line and the label, then go on. Otherwise `sdd-kit:build` (first entry); skip groom and design and never re-ask the track (`confirmed` holds it). `fix` and `trivial` may arrive `planned` straight from groom or breakdown |
 | `in_progress` | `sdd-kit:build` (re-entry: session lost, CI red, QA send-back, rejected accept, accepted blocker) |
 | `in_review` | any authorized `cmd: ship` event with a `merged` line for this PR (even if a `blocked` event came after it) -> `sdd-kit:ship` (goes straight to deploy, never asks the merge again); newest review comment on the current head ends `pronto para aprovação` -> QA when it applies, else CI wait and ship; ends `bloqueado` -> build re-entry; no review on the current head -> `sdd-kit:review` (`fix`, `standard`) or ship (`trivial`, `incident`) |
 | `in_qa` | CI wait, then ship |

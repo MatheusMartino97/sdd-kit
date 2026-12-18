@@ -4,7 +4,7 @@ Upstream documents (design 5.2, 6.3, D17). Resolved from `upstream.doc_tool: not
 
 - Tool: the Notion MCP connector. Tool names end in the suffixes below (`*notion-fetch` etc.); the prefix varies by install. Generic names used here: fetch tool (`notion-fetch`), page-create tool (`notion-create-pages`), page-update tool (`notion-update-page`), data-source query tool (`notion-query-data-sources`), search tool (`notion-search`), comment-create tool (`notion-create-comment`), comment-list tool (`notion-get-comments`).
 - Auth: the connector, authorized in this session. `auth_failed` -> stop and tell the user: connect Notion in the app's connector settings (claude.ai/customize/connectors on cloud and desktop, or run `/mcp` and authenticate `notion` in the terminal). Then apply the Notion-down rule of the calling skill (design 18).
-- Scope: one database. `location` = `upstream.location` (project) or `ideas.location` (user) = database id or URL. Create and list docs only in it. Never write to any other page.
+- Scope: one database. `location` = `upstream.location` (project) or `ideas.location` (user) = database id or URL. Create and list docs only in it. Never write to any other page, except `publish_doc` under `rfc_publish.location` (Publish).
 - Capabilities: `search`, `relations` (doc -> card, through the `Links` property). Not: `share_readonly` (the connector exposes no sharing call), `labels`, `cycles`, `milestones`, `due_dates`, `attachments`.
 - Never mention a person (user mentions notify people: that is a message to a real person). `Requester` is plain text. Never assign, never share, never move pages.
 - `Comment.author` = `notion:<user id>` (the comment's `created_by.id`). `whoami` = self tool (`notion-get-self`) -> `notion:<id>`. `actor_permission`: `capability_missing`, so the authorized set is `whoami` plus `authorized_actors` entries.
@@ -54,6 +54,16 @@ Read the Notion-flavored Markdown spec once per session (fetch tool on `notion:/
 | `link_doc` | Doc side: `read_doc`, append the card url to `Links` if absent, `update_properties`. Card side: card adapter `update_card(body)` adding `doc: <doc url>` to the `<!-- sdd-kit:links -->` block at the end of the card body (create the block if absent) | Idempotent on both sides. Both sides or neither: a card-side failure after the doc side succeeded -> show it and retry only the card side |
 | `list_doc_links` | `read_doc` -> `Links` -> card adapter `read_card` per url (id from the url) | Returns CardRef[]. A url the card adapter cannot read -> keep it in the list with `kit_state: unknown` and say so |
 | `share_readonly` | none | `capability_missing`. Fallback, in order: (1) the user shares the page from Notion's own Share menu (their step; say where to click); (2) `publish_page` with the doc as HTML, only after an explicit yes from the user for this publication, every time, and never for a company or client doc without that yes |
+
+## Publish (`publish_doc`, from `rfc_publish`)
+
+The one write outside the database: `rfc_publish.location` (a page or database id or URL). Only after the user's yes for this publish, which the caller asks.
+
+1. Workspace: self tool (`notion-get-self`) and fetch tool on `location`. Not found, or the connection serves more than one workspace and `location` is not in the one in use: `not_found`, naming the workspace the connector is in; never publish to another one.
+2. Content: read the Notion-flavored Markdown spec once per session (fetch tool on `notion://docs/notion-flavored-markdown-spec`), then convert the file: headings, lists, tables, code blocks and Mermaid kept; relative repo links rewritten to the file's URL on the code host at the merged SHA.
+3. Create: page-create tool, `parent = {page_id: <location>}` (database: `{data_source_id}`), title = the document title, `content` = the converted text. Larger than one call allows: create with the first part, then page-update tool `insert_content` at the end, part by part in order, split only between top-level blocks. `existing` given: per `## ` section, `update_content` for a changed section and `insert_content` for a new one, in order; never `replace_content` (same rule as `update_doc`).
+4. Verify: fetch the new page and compare its heading list with the source's. A heading missing -> say which and stop; never report a partial page as published.
+5. Return `{url, id}`. No sharing, no moving, no mentions.
 
 Connector errors: 401/403 or "not connected" -> `auth_failed`; 404 or "could not find" -> `not_found`; 429 -> `rate_limited`; validation error naming a property or option -> `capability_missing` with the name; an `async_task` result despite `allow_async = false` -> poll the async-task tool until `succeeded`, failure -> show it.
 

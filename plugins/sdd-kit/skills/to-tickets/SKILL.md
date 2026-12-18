@@ -67,7 +67,7 @@ No quiz. A choice the source did not make (granularity the source leaves open, a
 
 ## 6. Return the proposed list
 
-Return the proposed list to `/sdd-kit:breakdown` in dependency order (blockers first), numbered from `01`. Per card:
+Return the proposed list to `/sdd-kit:breakdown` in dependency order (blockers first), numbered from `01`. Source with its own numbered cards or slices (RFC section 7, a PRD delivery list): `n` keeps the source's number for each card, so card 3 of the RFC is card 3 here; a card the source did not list gets the next free number after the source's last one, and the list notes it. Per card:
 
 ```
 - n: <NN>
