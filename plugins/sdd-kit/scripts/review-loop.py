@@ -125,7 +125,7 @@ def decide(lines, cap, limpas):
         return "convergiu"
     before = {o["id"] for o in lines if o["rodada"] < last and o["id"] is not None}
     if any(o["rodada"] == last and o["origem"] == "roteamento" and o["sobre_correcao"] is True
-           and o["severidade"] in SERIOUS and o["id"] not in before for o in lines):
+           and o["estado"] != "resolvido" and o["severidade"] in SERIOUS and o["id"] not in before for o in lines):
         return "churn"
     if last - 1 >= cap:
         return "teto"

@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Regression cases for the review loop added after the acceptance tests were locked: loop-add --line-file,
+# loop-add sequence checks, loop-decide on a missing history, decide/check-line refusals, churn on a refuted
+# finding, and plan-check's deferred-line edge cases. No network.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+rl="$root/plugins/sdd-kit/scripts/review-loop.py"
+rs="$root/plugins/sdd-kit/scripts/run-state.sh"
+pc="$root/plugins/sdd-kit/scripts/plan-check.py"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export XDG_STATE_HOME="$tmp/state" XDG_CONFIG_HOME="$tmp/cfg"; unset SDD_KIT_CONFIG SDD_KIT_PROJECT_CONFIG
+fail() { echo "FAIL: review-loop-paths: $1"; exit 1; }
+L() { printf '{"rodada": %s, "origem": "%s", "revisor": "%s", "revisor_status": "%s", "id": %s, "severidade": %s, "estado": %s, "sobre_correcao": %s}\n' "$@"; }
+clean() { L "$1" revisor "$2" ran null null null null; }
+find_() { L "$1" revisor "$2" ran "\"$3\"" "\"$4\"" '"aberto"' false; }
+route() { L "$1" roteamento "$2" ran "\"$3\"" "\"$4\"" "\"$5\"" "$6"; }
+exit2() { # exit2 <label> <cmd...>
+  local code=0; "${@:2}" >/dev/null 2>&1 || code=$?; [ "$code" = 2 ] || fail "$1: expected exit 2, got $code"; }
+
+# ---- review-loop.py refusals
+route 1 A x minor resolvido false > "$tmp/h1.jsonl"; route 2 A x minor resolvido false >> "$tmp/h1.jsonl"
+exit2 "decide on rounds with no reviewer line" python3 "$rl" decide "$tmp/h1.jsonl" --cap 3 --limpas 2
+exit2 "check-line with an extra key" python3 "$rl" check-line "$(clean 1 A | sed 's/}$/, "extra": 1}/')"
+exit2 "check-line with id null on a routing line" python3 "$rl" check-line "$(L 1 roteamento A ran null null null null)"
+{ find_ 1 A f1 major; route 1 A f1 major corrigido false; find_ 2 A f2 major; route 2 A f2 major resolvido true
+  find_ 2 A f3 major; route 2 A f3 major corrigido false; } > "$tmp/h2.jsonl"
+[ "$(python3 "$rl" decide "$tmp/h2.jsonl" --cap 3 --limpas 2)" = continua ] || fail "a refuted finding flagged sobre_correcao must not be churn"
+
+# ---- run-state.sh loop-* wrappers
+git init -q "$tmp/repo"; cd "$tmp/repo"
+hist="$(bash "$rs" dir PR-9)/review-loop/review.jsonl"
+L 1 revisor A ran "\"a'\$(touch $tmp/pwned)'.py:r:k\"" '"major"' '"aberto"' false > "$tmp/l1.json"
+bash "$rs" loop-add PR-9 review --line-file "$tmp/l1.json" || fail "loop-add --line-file of a valid line must exit 0"
+[ ! -e "$tmp/pwned" ] || fail "loop-add --line-file must not run anything in the line"
+[ "$(wc -l < "$hist")" = 1 ] || fail "loop-add --line-file must append the line"
+[ "$(bash "$rs" loop-next PR-9 review)" = 2 ] || fail "loop-next after a --line-file round 1 must print 2"
+echo '{"rodada": 1}' > "$tmp/bad.json"
+exit2 "loop-add --line-file of an invalid line" bash "$rs" loop-add PR-9 review --line-file "$tmp/bad.json"
+exit2 "loop-add --line-file of a missing file" bash "$rs" loop-add PR-9 review --line-file "$tmp/none.json"
+exit2 "loop-add skipping a round" bash "$rs" loop-add PR-9 review "$(clean 3 A)"
+exit2 "loop-add opening a round with a routing line" bash "$rs" loop-add PR-9 review "$(route 2 A f1 major corrigido false)"
+[ "$(wc -l < "$hist")" = 1 ] || fail "refused loop-add lines must not be written"
+bash "$rs" loop-add PR-9 review "$(route 1 A "a'\$(touch $tmp/pwned)'.py:r:k" major corrigido false)" || fail "a routing line of the current round must be accepted"
+bash "$rs" loop-add PR-9 review "$(clean 2 A)" || fail "the next round must be accepted"
+exit2 "loop-decide on a missing history" bash "$rs" loop-decide PR-9 other --cap 3 --limpas 2
+
+# ---- plan-check deferred-line edge cases
+cat > "$tmp/card.md" <<'EOF'
+## Problema
+Exportação ignora o filtro.
+## Critérios de aceite
+- [ ] Quando o filtro está ativo, a exportação deve conter só as linhas filtradas · prova: tests/export.test.ts::exports only filtered rows
+## Como verificar
+```done_when
+npm test -- export
+```
+EOF
+plan() { # plan <testes de aceite tail> <done_when command>
+  cat > "$tmp/plan.md" <<EOF
+<!-- sdd-kit:plan v1 -->
+## Objetivo
+Exportar só as linhas filtradas.
+## Arquivos que mudam
+- tests/export.test.ts · Criar · teste de aceite
+## Passos
+1. Escrever o teste de aceite · critérios: 1 · arquivos: tests/export.test.ts
+## Testes novos
+- tests/export.test.ts · exports only filtered rows · prova o critério 1 · falha hoje porque exporta tudo
+## Testes de aceite
+- tests/export.test.ts · exports only filtered rows · critérios: 1 · $1
+## Riscos
+- nenhum
+## Como verificar
+\`\`\`done_when
+$2
+\`\`\`
+<!-- /sdd-kit:plan -->
+EOF
+}
+gap() { # gap <label> <text>
+  local out code=0; out=$(python3 "$pc" "$tmp/card.md" "$tmp/plan.md") || code=$?
+  [ "$code" = 1 ] && grep -qF "$2" <<<"$out" || { echo "$out"; fail "$1: expected a gap with '$2'"; }; }
+plan "sha256: 0123456789ab · após a review: qa" "npm test -- export"; gap "both sha256 and após a review" "pick one"
+for cmd in "bash ./tests/export.test.ts" "bash tests/export.test.ts;" "bash 'tests/export.test.ts'"; do
+  plan "após a review: ship" "$cmd"; gap "deferred test in done_when as: $cmd" "is in done_when"
+done
+
+echo "PASS: review-loop-paths"

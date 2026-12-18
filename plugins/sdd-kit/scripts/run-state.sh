@@ -503,11 +503,20 @@ def cmd_loop_add(card, rest):
         text = rest[1]
     try:
         o = rl.check_line(text)
+        lines = rl.load(path)
     except rl.Bad as e:
         die(f"loop-add: {e}", 2)
-    os.makedirs(d, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(o, ensure_ascii=False) + "\n")
+    last = max((x["rodada"] for x in lines), default=0)
+    if o["rodada"] not in (last, last + 1) or o["rodada"] < 1:
+        die(f"loop-add: rodada {o['rodada']} after {last} (use loop-next; nothing written)", 2)
+    if o["rodada"] == last + 1 and o["origem"] != "revisor":
+        die(f"loop-add: a new rodada starts with an `origem: revisor` line (nothing written)", 2)
+    try:
+        os.makedirs(d, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(o, ensure_ascii=False) + "\n")
+    except OSError as e:
+        die(f"loop-add: cannot write {path}: {e.strerror}", 2)
 
 
 def cmd_loop_next(card, rest):
@@ -523,16 +532,21 @@ def cmd_loop_decide(card, rest):
     _, path = loop_file(card, rest, None)
     try:
         _, cap, limpas = rl.parse_decide([path] + rest[1:])
+        if not os.path.exists(path):
+            raise rl.Bad(f"no history for loop {rest[0]!r} (loop-add the round's lines first)")
         word = rl.decide(rl.load(path), cap, limpas)
     except rl.Bad as e:
         die(f"loop-decide: {e}", 2)
-    if word in ("convergiu", "churn", "teto") and os.path.exists(path):
+    if word in ("convergiu", "churn", "teto"):
         stem, k = path[:-len(".jsonl")] + "." + now_dt().strftime("%Y%m%dT%H%M%SZ"), 0
         dest = stem + ".jsonl"
         while os.path.exists(dest):
             k += 1
             dest = f"{stem}-{k}.jsonl"
-        os.replace(path, dest)
+        try:
+            os.replace(path, dest)
+        except OSError as e:
+            die(f"loop-decide: decided {word} but cannot archive {path}: {e.strerror}", 2)
     print(word)
 
 

@@ -183,10 +183,12 @@ def check(card_text, plan_text, repo=None):
         rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip()
         d = DEFERRED.search(t)
         if d:
+            if SHA.search(t):
+                fails.append(("Testes de aceite", f"both `sha256:` and `após a review:` (pick one): {t[:80]}"))
             stage = d.group(1).strip("`").lower()
             if stage not in STAGES:
                 fails.append(("Testes de aceite", f"unknown stage `{stage}` in `após a review:` ({'|'.join(STAGES)}): {t[:80]}"))
-            if any(rel in c.split() for c in cmds):
+            if any(rel in [w.strip("'\";&|()").removeprefix("./") for w in c.split()] for c in cmds):
                 fails.append(("Testes de aceite", f"deferred test `{rel}` is in done_when (a proof after the review never runs there)"))
             continue
         m = SHA.search(t)
