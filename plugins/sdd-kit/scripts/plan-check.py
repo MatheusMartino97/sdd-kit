@@ -180,7 +180,7 @@ def check(card_text, plan_text, repo=None):
     for t in [l.strip() for l in sec.get("Testes de aceite", []) if l.strip().startswith("- ")]:
         if t[2:].strip().lower().startswith("nenhum"):
             continue
-        rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip()
+        rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip().removeprefix("./")
         d = DEFERRED.search(t)
         if d:
             if SHA.search(t):

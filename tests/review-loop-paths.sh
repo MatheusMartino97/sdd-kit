@@ -21,6 +21,9 @@ exit2() { # exit2 <label> <cmd...>
 route 1 A x minor resolvido false > "$tmp/h1.jsonl"; route 2 A x minor resolvido false >> "$tmp/h1.jsonl"
 exit2 "decide on rounds with no reviewer line" python3 "$rl" decide "$tmp/h1.jsonl" --cap 3 --limpas 2
 exit2 "check-line with an extra key" python3 "$rl" check-line "$(clean 1 A | sed 's/}$/, "extra": 1}/')"
+exit2 "revisor line marked resolvido" python3 "$rl" check-line "$(L 1 revisor A ran '"x"' '"major"' '"resolvido"' false)"
+exit2 "revisor line with sobre_correcao true" python3 "$rl" check-line "$(L 1 revisor A ran '"x"' '"major"' '"aberto"' true)"
+exit2 "not_run line with a finding id" python3 "$rl" check-line "$(L 1 revisor A not_run '"x"' '"major"' '"aberto"' false)"
 exit2 "check-line with id null on a routing line" python3 "$rl" check-line "$(L 1 roteamento A ran null null null null)"
 { find_ 1 A f1 major; route 1 A f1 major corrigido false; find_ 2 A f2 major; route 2 A f2 major resolvido true
   find_ 2 A f3 major; route 2 A f3 major corrigido false; } > "$tmp/h2.jsonl"
@@ -43,6 +46,14 @@ exit2 "loop-add opening a round with a routing line" bash "$rs" loop-add PR-9 re
 bash "$rs" loop-add PR-9 review "$(route 1 A "a'\$(touch $tmp/pwned)'.py:r:k" major corrigido false)" || fail "a routing line of the current round must be accepted"
 bash "$rs" loop-add PR-9 review "$(clean 2 A)" || fail "the next round must be accepted"
 exit2 "loop-decide on a missing history" bash "$rs" loop-decide PR-9 other --cap 3 --limpas 2
+exit2 "loop-decide with a stray argument" bash "$rs" loop-decide PR-9 review extra --cap 3 --limpas 2
+{ L 2 revisor A ran '"x"' '"minor"' '"aberto"' false; L 2 revisor A ran '"y"' '"minor"' '"aberto"' false; } > "$tmp/two.json"
+exit2 "loop-add --line-file with two lines" bash "$rs" loop-add PR-9 review --line-file "$tmp/two.json"
+for k in 1 2; do                                            # two archives of one loop never overwrite each other
+  bash "$rs" loop-add PR-9 twice "$(clean 1 A)"; bash "$rs" loop-add PR-9 twice "$(clean 2 A)"
+  [ "$(bash "$rs" loop-decide PR-9 twice --cap 3 --limpas 2)" = convergiu ] || fail "twice: expected convergiu"
+done
+[ "$(ls "$(dirname "$hist")"/twice.*.jsonl | wc -l)" = 2 ] || fail "two archives of the same loop must both be kept"
 
 # ---- plan-check deferred-line edge cases
 cat > "$tmp/card.md" <<'EOF'
@@ -84,5 +95,15 @@ plan "sha256: 0123456789ab · após a review: qa" "npm test -- export"; gap "bot
 for cmd in "bash ./tests/export.test.ts" "bash tests/export.test.ts;" "bash 'tests/export.test.ts'"; do
   plan "após a review: ship" "$cmd"; gap "deferred test in done_when as: $cmd" "is in done_when"
 done
+
+plan "após a review: qa" "bash tests/export.test.ts"; sed -i 's#^- tests/export.test.ts · exports only filtered rows · critérios#- ./tests/export.test.ts · exports only filtered rows · critérios#' "$tmp/plan.md"
+gap "plan line written with ./" "is in done_when"
+
+# ---- version: the sdd-kit-design entry stays out of the 0.6.0 bump
+python3 - "$root/.claude-plugin/marketplace.json" <<'PY' || fail "sdd-kit-design must stay 0.5.0"
+import json, sys
+p = {x["name"]: x for x in json.load(open(sys.argv[1]))["plugins"]}
+sys.exit(0 if p["sdd-kit-design"].get("version") == "0.5.0" else 1)
+PY
 
 echo "PASS: review-loop-paths"

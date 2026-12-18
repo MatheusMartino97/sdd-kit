@@ -498,6 +498,9 @@ def cmd_loop_add(card, rest):
                 text = f.read().strip()
         except (OSError, UnicodeDecodeError) as e:
             die(f"loop-add: cannot read {rest[2]!r}: {e}", 2)
+        n = sum(1 for x in text.splitlines() if x.strip())
+        if n > 1:
+            die(f"loop-add: --line-file holds {n} lines; one line per call", 2)
     else:
         d, path = loop_file(card, rest, 2)
         text = rest[1]
@@ -530,6 +533,8 @@ def cmd_loop_next(card, rest):
 
 def cmd_loop_decide(card, rest):
     _, path = loop_file(card, rest, None)
+    if any(not rest[j].startswith("-") and rest[j - 1] not in ("--cap", "--limpas") for j in range(1, len(rest))):
+        die("loop-decide takes <card> <loop> --cap <n> --limpas <1|2>", 2)
     try:
         _, cap, limpas = rl.parse_decide([path] + rest[1:])
         if not os.path.exists(path):

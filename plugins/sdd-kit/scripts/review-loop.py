@@ -64,6 +64,8 @@ def check_line(text, where="line"):
         if any(o[k] is not None for k in ("severidade", "estado", "sobre_correcao")):
             raise Bad(f"{where}: a line with id null has severidade, estado and sobre_correcao null")
         return o
+    if o["revisor_status"] == "not_run":
+        raise Bad(f"{where}: a reviewer that did not run gets one line with id null")
     if not isinstance(o["id"], str) or not o["id"].strip():
         raise Bad(f"{where}: id must be a non-empty string or null")
     if o["severidade"] not in SEVERIDADES:
@@ -72,6 +74,8 @@ def check_line(text, where="line"):
         raise Bad(f"{where}: estado must be one of {'|'.join(ESTADOS)}")
     if not isinstance(o["sobre_correcao"], bool):
         raise Bad(f"{where}: sobre_correcao must be true or false")
+    if o["origem"] == "revisor" and (o["estado"] != "aberto" or o["sobre_correcao"]):
+        raise Bad(f"{where}: a revisor line has estado aberto and sobre_correcao false (the routing line carries the rest)")
     return o
 
 
@@ -108,8 +112,8 @@ def clean(lines, r):
         rows = [o for o in here if o["origem"] == "revisor" and o["revisor"] == name]
         if not rows or any(o["revisor_status"] == "not_run" for o in rows):
             return False
-    resolved = {o["id"] for o in lines if o["id"] is not None and o["estado"] == "resolvido"
-                and (o["rodada"] < r or (o["rodada"] == r and o["origem"] == "roteamento"))}
+    resolved = {o["id"] for o in lines if o["origem"] == "roteamento" and o["estado"] == "resolvido"
+                and o["rodada"] <= r}
     return not any(o["origem"] == "revisor" and o["severidade"] in SERIOUS and o["id"] not in resolved
                    for o in here)
 
