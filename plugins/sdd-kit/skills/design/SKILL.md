@@ -49,6 +49,7 @@ Apply `sdd-kit:ponytail` at level `full` to every step and file while writing: a
 - <arquivo> · <nome do teste> · prova o critério <n> · falha hoje porque <...>
 ## Testes de aceite
 - <arquivo> · <nome do teste> · critérios: <n> · sha256: <12 hex do arquivo hoje | pendente>
+- <arquivo> · <nome do teste> · critérios: <n> · após a review: <qa|ship|accept>
 ## Decisões
 - <decisão do usuário, ou "Assumido: ...">
 ## Riscos
@@ -62,7 +63,7 @@ Cenário: <ponta a ponta na fronteira pública>
 
 Rules:
 - At most 7 steps. Every step names the files it touches, and each of them is in `## Arquivos que mudam`. Every acceptance criterion of the card is served by at least one step and proven by at least one named test or `done_when` command.
-- `## Testes de aceite` = the tests that prove the criteria; they are locked at approval. An existing test file: `sha256:` = first 12 hex of `sha256sum <file>` now. A test to be written: `pendente`; build writes it red first and records its hash before any production code. Review fails a diff that edits a locked test; build that finds the spec and a locked test in disagreement stops with `blocked: spec_contradiction`, never edits the test to pass. `nenhum` only when every criterion is proven by a `done_when` command.
+- `## Testes de aceite` = the tests that prove the criteria; they are locked at approval. An existing test file: `sha256:` = first 12 hex of `sha256sum <file>` now. A test to be written: `pendente`; build writes it red first and records its hash before any production code. Review fails a diff that edits a locked test; build that finds the spec and a locked test in disagreement stops with `blocked: spec_contradiction`, never edits the test to pass. `nenhum` only when every criterion is proven by a `done_when` command. A proof that can only run after the review (it needs the QA run, the test environment or the merged code) is written `após a review: <qa|ship|accept>` in place of `sha256:`: build locks the test like a `pendente` at the commit that adds it, review marks the criterion `prova pendente · <etapa>` without blocking `pronto para aprovação`, and the named stage runs the proof (`sdd-kit:qa`, `sdd-kit:ship` 9a before the merge, `sdd-kit:accept`). A deferred test never appears in `done_when` (the stop guard needs done_when green before the review); plan-check refuses it.
 - `done_when` starts from the card's `done_when` block; build's stop guard runs exactly these commands.
 - Nothing outside the card's scope; extra findings become new card proposals at the end.
 - Name every `risk_areas` match and every "ask before" item the plan touches.

@@ -5,7 +5,9 @@ Usage: plan-check.py <card-body-file> <plan-file> [--repo <dir>]
 The plan file holds the plan text, or a comment with the `<!-- sdd-kit:plan v1 -->` block (the block is extracted).
 Checks: every acceptance criterion of the card maps to >= 1 plan step and >= 1 named test or done_when command;
 every step lists the files it touches and they are in `## Arquivos que mudam`; at most 7 steps; a `done_when`
-block with >= 1 command; `## Testes de aceite` lines carry `sha256: <hex>|pendente`.
+block with >= 1 command; `## Testes de aceite` lines carry `sha256: <hex>|pendente`, or `após a review: <stage>`
+(stage qa|ship|accept) for a proof run after the review; a deferred test file never appears as a word of a
+`done_when` command (the stop guard needs done_when green before the review).
 `--repo <dir>`: also verify that every locked acceptance test file still has its recorded hash.
 Exit 0 = ok; 1 = gaps (one `plan-check: <where>: <problem>` line each); 2 = usage error. Stdlib only.
 """
@@ -17,6 +19,8 @@ import sys
 MAX_STEPS = 7
 CRIT_REF = re.compile(r"crit[ée]rios?\s*:?\s*((?:\d+\s*(?:,|e|and)?\s*)+)", re.IGNORECASE)
 SHA = re.compile(r"sha256:\s*([0-9a-fA-F]{12,64}|pendente)\b")
+DEFERRED = re.compile(r"após a review:\s*(\S+)", re.IGNORECASE)
+STAGES = ("qa", "ship", "accept")
 PLAN_OPEN = "<!-- sdd-kit:plan v1 -->"
 PLAN_CLOSE = "<!-- /sdd-kit:plan -->"
 REQUIRED = ("Objetivo", "Arquivos que mudam", "Passos", "Testes de aceite", "Como verificar")
@@ -176,9 +180,18 @@ def check(card_text, plan_text, repo=None):
     for t in [l.strip() for l in sec.get("Testes de aceite", []) if l.strip().startswith("- ")]:
         if t[2:].strip().lower().startswith("nenhum"):
             continue
+        d = DEFERRED.search(t)
+        if d:
+            rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip()
+            stage = d.group(1).strip("`").lower()
+            if stage not in STAGES:
+                fails.append(("Testes de aceite", f"unknown stage `{stage}` in `após a review:` ({'|'.join(STAGES)}): {t[:80]}"))
+            if any(rel in c.split() for c in cmds):
+                fails.append(("Testes de aceite", f"deferred test `{rel}` is in done_when (a proof after the review never runs there)"))
+            continue
         m = SHA.search(t)
         if not m:
-            fails.append(("Testes de aceite", f"no `sha256: <hex>|pendente` in: {t[:80]}"))
+            fails.append(("Testes de aceite", f"no `sha256: <hex>|pendente` or `após a review: <stage>` in: {t[:80]}"))
             continue
         if repo and m.group(1) != "pendente":
             rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip()
