@@ -63,9 +63,6 @@ SCRIPTS = os.environ["SDD_KIT_SCRIPTS"]
 _spec = importlib.util.spec_from_file_location("sddkit_events", os.path.join(SCRIPTS, "events.py"))
 events = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(events)
-_spec = importlib.util.spec_from_file_location("sddkit_review_loop", os.path.join(SCRIPTS, "review-loop.py"))
-rl = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rl)
 
 REASONS = {"hard_gate", "retry_budget", "spec_contradiction", "missing_requirement", "scope_change",
            "risk_area", "needs_decision", "ci_timeout", "merge_conflict", "external_down"}
@@ -490,7 +487,19 @@ def loop_file(card, rest, nargs):
     return d, os.path.join(d, rest[0] + ".jsonl")
 
 
+def load_rl(sub):
+    """review-loop.py, loaded only by the loop-* subcommands, so a broken install never takes block or verify down."""
+    try:
+        spec = importlib.util.spec_from_file_location("sddkit_review_loop", os.path.join(SCRIPTS, "review-loop.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception as e:
+        die(f"{sub}: cannot load review-loop.py: {e}", 2)
+
+
 def cmd_loop_add(card, rest):
+    rl = load_rl("loop-add")
     if len(rest) >= 2 and rest[1] == "--line-file" and len(rest) != 3:
         die("loop-add: --line-file needs one <file>", 2)
     if len(rest) == 3 and rest[1] == "--line-file":
@@ -508,9 +517,12 @@ def cmd_loop_add(card, rest):
         text = rest[1]
     try:
         o = rl.check_line(text)
-        lines = rl.load(path)
     except rl.Bad as e:
         die(f"loop-add: {e}", 2)
+    try:
+        lines = rl.load(path)
+    except rl.Bad as e:
+        die(f"loop-add: history {path}: {e}", 2)
     last = max((x["rodada"] for x in lines), default=0)
     if o["rodada"] not in (last, last + 1) or o["rodada"] < 1:
         die(f"loop-add: rodada {o['rodada']} after {last} (use loop-next; nothing written)", 2)
@@ -525,15 +537,17 @@ def cmd_loop_add(card, rest):
 
 
 def cmd_loop_next(card, rest):
+    rl = load_rl("loop-next")
     _, path = loop_file(card, rest, 1)
     try:
         lines = rl.load(path)
     except rl.Bad as e:
-        die(f"loop-next: {e}", 2)
+        die(f"loop-next: history {path}: {e}", 2)
     print(max((o["rodada"] for o in lines), default=0) + 1)
 
 
 def cmd_loop_decide(card, rest):
+    rl = load_rl("loop-decide")
     _, path = loop_file(card, rest, None)
     if any(not rest[j].startswith("-") and rest[j - 1] not in ("--cap", "--limpas") for j in range(1, len(rest))):
         die("loop-decide takes <card> <loop> --cap <n> --limpas <1|2>", 2)

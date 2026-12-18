@@ -37,9 +37,15 @@ class Bad(Exception):
 
 
 def check_line(text, where="line"):
+    def no_dup(pairs):
+        keys = [k for k, _ in pairs]
+        dup = sorted({k for k in keys if keys.count(k) > 1})
+        if dup:
+            raise Bad(f"{where}: duplicate key(s) {', '.join(dup)}")
+        return dict(pairs)
     try:
-        o = json.loads(text)
-    except ValueError:
+        o = json.loads(text, object_pairs_hook=no_dup)
+    except (ValueError, RecursionError):
         raise Bad(f"{where}: not JSON")
     if not isinstance(o, dict):
         raise Bad(f"{where}: not a JSON object")

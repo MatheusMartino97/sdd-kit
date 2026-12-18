@@ -24,6 +24,15 @@ exit2 "check-line with an extra key" python3 "$rl" check-line "$(clean 1 A | sed
 exit2 "revisor line marked resolvido" python3 "$rl" check-line "$(L 1 revisor A ran '"x"' '"major"' '"resolvido"' false)"
 exit2 "revisor line with sobre_correcao true" python3 "$rl" check-line "$(L 1 revisor A ran '"x"' '"major"' '"aberto"' true)"
 exit2 "not_run line with a finding id" python3 "$rl" check-line "$(L 1 revisor A not_run '"x"' '"major"' '"aberto"' false)"
+for bad in '"rodada": "1"' '"rodada": true' '"rodada": 0'; do
+  exit2 "check-line with $bad" python3 "$rl" check-line "$(clean 1 A | sed "s/\"rodada\": 1/$bad/")"
+done
+exit2 "check-line with an empty revisor" python3 "$rl" check-line "$(clean 1 '')"
+exit2 "check-line with an empty id" python3 "$rl" check-line "$(L 1 revisor A ran '""' '"major"' '"aberto"' false)"
+exit2 "check-line with a duplicate key" python3 "$rl" check-line "$(find_ 1 A x major | sed 's/}$/, "severidade": "minor"}/')"
+exit2 "check-line with deep nesting" python3 "$rl" check-line "$(python3 -c 'print("["*5000 + "]"*5000)')"
+exit2 "decide with a non-integer --cap" python3 "$rl" decide "$tmp/h1.jsonl" --cap abc --limpas 2
+exit2 "decide with --cap twice" python3 "$rl" decide "$tmp/h1.jsonl" --cap 3 --cap 3 --limpas 2
 exit2 "check-line with id null on a routing line" python3 "$rl" check-line "$(L 1 roteamento A ran null null null null)"
 { find_ 1 A f1 major; route 1 A f1 major corrigido false; find_ 2 A f2 major; route 2 A f2 major resolvido true
   find_ 2 A f3 major; route 2 A f3 major corrigido false; } > "$tmp/h2.jsonl"
