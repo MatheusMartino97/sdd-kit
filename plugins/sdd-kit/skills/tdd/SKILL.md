@@ -6,7 +6,7 @@ license: MIT
 <!--
 SPDX-License-Identifier: MIT
 Copyright (c) 2026 Matt Pocock
-Modified from https://github.com/mattpocock/skills/blob/dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf/skills/engineering/tdd/SKILL.md: description scoped to sdd-kit; references to the codebase-design and code-review skills removed; seams come from the card's acceptance criteria
+Modified from https://github.com/mattpocock/skills/blob/dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf/skills/engineering/tdd/SKILL.md: description scoped to sdd-kit; references to the codebase-design and code-review skills removed; seams and test locations come from the approved plan or the card's acceptance criteria, never from a question to the user; locked acceptance tests added
 Original license text: LICENSE in this directory.
 -->
 # Test-Driven Development
@@ -27,8 +27,9 @@ See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking g
 
 A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
 
-**Test only at agreed seams.** In sdd-kit the seams are the ones named by the card's acceptance criteria; write them down in the PR. A seam the card does not name is confirmed with the user first.
+**Test only at agreed seams.** In sdd-kit the seam and the test file come from the approved plan (`Testes novos`, `Testes de aceite`) or the card's criterion (`prova:`). Neither names one: take the public boundary nearest the criterion, put the test next to the existing tests of that boundary (the repo's test layout), and record the choice in the PR body. Never ask the user for a seam or a test location.
 
+**Locked acceptance tests.** A test listed in the plan's `Testes de aceite` is locked once it exists (sdd-kit:build): never edit, weaken, skip or delete it to make code pass. If the card and a locked test disagree, stop: `blocked: spec_contradiction`.
 
 
 ## Anti-patterns

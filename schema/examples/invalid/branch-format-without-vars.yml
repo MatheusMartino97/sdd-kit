@@ -1,0 +1,6 @@
+# branch_format without {card} or {slug} would give every card the same branch.
+version: 1
+tracker: none
+code_host: github
+gate: ["make test"]
+branch_format: "work"

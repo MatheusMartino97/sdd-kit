@@ -1,6 +1,6 @@
 # sdd-kit: documento de desenho
 
-Estado: v2.2, 2026-12-14 (v2.2: passos 3–11 construídos num PR só; resultados do 0b; desvios registrados em "Mudanças da v2.2" no fim da seção 16. v2.1: modo só-PR, `tracker: none`, decidido pelo dono no passo 2).
+Estado: v2.3, 2026-12-15 (v2.3 = kit 0.5.0: modo sem babá e spec hermética, D31–D40; desvios em "Mudanças da v0.5" no fim da seção 16. v2.2: passos 3–11 construídos num PR só; resultados do 0b; desvios registrados em "Mudanças da v2.2" no fim da seção 16. v2.1: modo só-PR, `tracker: none`, decidido pelo dono no passo 2).
 
 Antes: v2, 2026-12-14. Resolve a revisão da v1 (8 bloqueantes, 18 maiores, 20 menores; rastreio no Apêndice A). Decisões do dono mantidas; as escolhas novas da v2 foram aceitas pelo dono em 2026-12-14. Nada criado no GitHub ainda.
 
@@ -17,6 +17,8 @@ Mapa v1 → v2: o upstream (antiga 14) veio para antes do downstream; estados (5
 ### 1.2 Objetivo
 
 Um kit de skills, público e instalável, que cobre o fluxo inteiro (upstream U1–U7: intake, triagem, discovery, definição, decisão, quebra, resultado; downstream 2–11: grooming, planning, semana, desenho, execução, PR, review, QA, entrega, aceite, retro), funciona igual em qualquer máquina e projeto, e escala a burocracia com o tamanho e o risco de cada pedido.
+
+Desde a 0.5.0, o objetivo de operação é explícito: o humano planeja o upstream de manhã, com o agente (decisões, card, plano, aprovação em lote); o downstream executa as specs prontas (`planned`) sem babá, do build ao merge na branch de integração; os limites duros (produção, mensagem a pessoa real, segredo ou credencial) e o aceite ficam sempre com o humano, em qualquer modo (D31). Toda parada do modo sem babá vira um `blocked` com motivo no card, lido na manhã seguinte (`/sdd-kit:status --digest`).
 
 ### 1.3 Escopo da v1 e depois
 
@@ -63,7 +65,7 @@ O upstream (seção 6) e o DDD estratégico (seção 14) são "desenho provisór
 | D17 | Upstream separado do downstream; os documentos do upstream vivem na ferramenta de documentos do dono da ideia, via adaptador (primeiro: Notion, formato PRD), nunca no tracker nem no repositório de código | Ideia não é compromisso de construir; o dado fica com o dono da ideia | PRD no repo; PRD como card |
 | D18 | Comandos sempre no espaço de nomes `/sdd-kit:<etapa>`; plugins `sdd-kit` e `sdd-kit-design` (decidido 2026-12-14) | `sdd` sozinho colide; evita colisão com `/review`, `/ship`, `/qa` | Comandos sem prefixo |
 | D19 | Terceiros: híbrido; copiar e adaptar as pequenas, instalar fixadas as grandes (decidido 2026-12-14; registro em 13.4) | Pequenas moldam o fluxo; grandes têm manutenção própria | Copiar tudo; instalar tudo |
-| D20 | Config do projeto em YAML com JSON Schema publicado (decidido 2026-12-14; campos em 11.1). Desde a 0.3.2 o arquivo não precisa estar no repo: `~/.config/sdd-kit/projects/<dono>/<repo>.yml` serve, e sem arquivo o kit deriva o modo só-PR (11.1) | Independe do agente; validável | `package.json`, TOML |
+| D20 | Config do projeto em YAML com JSON Schema publicado (decidido 2026-12-14; campos em 11.1). Desde a 0.3.2 o arquivo não precisa estar no repo: `~/.config/sdd-kit/projects/<host>/<dono>/<repo>.yml` serve (com host desde a 0.5.0, D40), e sem arquivo o kit deriva o modo só-PR (11.1) | Independe do agente; validável | `package.json`, TOML |
 | D21 | Calibração em comentário estruturado no card, via adaptador (decidido 2026-12-14; formato em 4.6) | O dado fica com o card | Banco próprio do kit |
 | D22 | Idioma: skills, adaptadores, schema e README em inglês; saída segue `language`; regras do projeto prevalecem (decidido 2026-12-14) | Público global; saída no idioma do projeto | Tudo em pt-BR |
 | D23 | Versão semântica no manifesto, tag no git e `CHANGELOG.md` curto (decidido 2026-12-14) | Contrato público e calibração por versão | Sem versão |
@@ -74,6 +76,16 @@ O upstream (seção 6) e o DDD estratégico (seção 14) são "desenho provisór
 | D28 | Independência de review e QA é um contrato de entrada (9.2), não um tipo de sessão | Funciona com subagente, `claude -p` ou sessão do app | Só sessão do app desktop |
 | D29 | `find-skills` não entra | Instala via `npx skills add`, o que a regra de leitura antes de instalar proíbe | Instalar só para busca |
 | D30 | Scanner de segredo: gitleaks com versão fixa, em pre-push e no CI, mais push protection do GitHub, desde o passo 0 | O repo é público a partir do passo 0 | Só leitura humana |
+| D31 | Modo sem babá: `autonomy: unattended` na config do usuário + uma entrada `merge_authorizations` (`{repo: <host>/<dono>/<repo>, target, granted, words}`) para o repo e a branch alvo; só o usuário grava a entrada (o kit oferece e mostra antes); nunca vale para produção (0.5.0) | A aprovação da manhã (card e plano) passa a cobrir build → PR → review → CI → merge; uma autorização gravada vale em sessão nova e na nuvem, e não some com a conversa | Autorização só em palavras na sessão (morre com ela); modo sem babá ligado na config do projeto (vira política do time, não escolha de quem roda) |
+| D32 | Estado `planned` (prontidão passou e, em `standard`, plano aprovado: o build pode começar) e `blocked` em uso, sempre com `reason` de um enum (`hard_gate`, `retry_budget`, `spec_contradiction`, `missing_requirement`, `scope_change`, `risk_area`, `needs_decision`, `ci_timeout`, `merge_conflict`, `external_down`) e uma linha `detail` | O downstream precisa saber o que pode executar sem perguntar, e a manhã precisa de escalação como dado, não como conversa ([Anthropic, 2026-03-24](https://www.anthropic.com/engineering/harness-design-long-running-apps)) | Reusar `ready`/`in_cycle` para "plano aprovado"; parar com texto livre na conversa |
+| D33 | Blocos de evento lidos e escritos só por `scripts/events.py`, e só de autores autorizados (`authorized_actors`; padrão: `whoami` + quem tem escrita no repo) | Qualquer um comenta num PR ou card: bloco sem filtro é estado, dono ou aprovação forjável; um parser só acaba com as leituras divergentes em prosa | Cada skill descrever o parsing em prosa; aceitar qualquer autor |
+| D34 | Um template único de card (`reference/card-template.md`, com `done_when`) e checagem determinística antes do LLM: `ready-check.py` no card e `plan-check.py` (rastreio critério → passo → teste) no plano; o goldfish vem depois, nunca no lugar | Spec checada por máquina antes de começar ([Spec Kit](https://github.github.io/spec-kit/reference/agentic-sdd.html), [OpenSpec](https://github.com/Fission-AI/OpenSpec) `validate --strict`, critérios EARS do [Kiro](https://kiro.dev/docs/specs/correctness/), "done when" com comandos das [ExecPlans do Codex](https://developers.openai.com/cookbook/articles/codex_exec_plans)); revisores LLM acham ~47% dos problemas de requisito que um especialista acha ([arXiv 2609.03230](https://arxiv.org/abs/2609.03230)) e humanos revisam pior com ajuda de LLM ([arXiv 2608.21298](https://arxiv.org/abs/2608.21298)) | Quatro templates divergentes; "pronto" afirmado por quem escreveu o card; só revisão por LLM |
+| D35 | Goldfish: subconjunto copiado do Elephant-Goldfish Model (6 personas em `agents/egm-*.md`, Apache-2.0) e skill `/sdd-kit:goldfish` com presets `card`, `plan`, `rfc`, `breakdown`, `prd`; cada revisor é subagente novo que só recebe o documento | O único revisor de contexto limpo do upstream olhava produto, não construtibilidade; o que o goldfish compra é achar contexto que falta, não tirar viés ([EGM](https://github.com/google/elephant-goldfish-model)) | Instalar o plugin EGM (skills com `disable-model-invocation: true`, o kit não as chama); revisão no contexto do autor |
+| D36 | Níveis do ponytail por etapa: `ultra` no groom (cortes viram proposta de escopo), `full` no plano e no build (limitado ao plano aprovado), linha de minimalidade no review; `lite` sai do uso do kit | O `lite` criava parada no meio do build; cortar escopo é decisão da manhã. Benchmark do autor: −53% de linhas, testes mantidos em 98% ([ponytail](https://github.com/DietrichGebert/ponytail)); estudo independente: prompt de minimalidade corta excesso sem mudar resolução, mas corta teste não pedido ([arXiv 2612.04613](https://arxiv.org/abs/2612.04613)), por isso nunca corta teste do plano | `lite` em `standard` (pergunta no meio do build); ponytail só no build |
+| D37 | Perguntas de planejamento: uma decisão por mensagem, formato 1-3-1 (problema; três opções; uma recomendação), prefixo `Decisão k de n`, teto `planning.max_decisions` (padrão 7); acima do teto, `Assumido:` para aprovação em lote | Lição do dono (39 perguntas soltas num card); o contador mostra quanto falta; substitui as rodadas agrupadas de até 3 | Rodadas agrupadas sem teto; perguntas sem contagem |
+| D38 | Travas por hook, não por prompt: Stop (`stop-guard.sh`) só deixa a sessão sem babá terminar com todo comando `done_when` verde no head ou com parada gravada (máx. 5 bloqueios); PreToolUse (`hard-gate.sh`) nega deploy de produção, `gh secret`, `ship --prod`, `accept` e ferramentas de mensagem | Um "não mexa" no prompt não segurou o agente no caso Replit ([2025-07](https://www.theregister.com/2025/07/21/vibe_coding_service_replit_deleted_production_database/)); quem decide que terminou é o harness, não o modelo ([Anthropic, 2025-11-26](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)) | Regra escrita na skill; o modelo declarar "pronto" |
+| D39 | Testes de aceite travados: os do plano levam hash na aprovação; o review reprova diff que os edita; spec × teste travado em desacordo → `blocked: spec_contradiction`, nunca editar o teste | Modelos editam teste para passar tarefa impossível, e uma instrução de parar derruba isso ([ImpossibleBench, 2025-10](https://arxiv.org/abs/2510.20270)) | Confiar que o build não mexe no teste |
+| D40 | Convenções do repo por config: `branch_format`, `pr_title_format`, `pr_body_refs`, `merge` (`method`, `queue`, `target`); ausentes, o flow lê o `AGENTS.md`/`CLAUDE.md` e propõe uma vez. Config do usuário por projeto em `projects/<host>/<dono>/<repo>.yml`; no modo sem babá, config derivada falha alto (`blocked: missing_requirement`) | Repo com CI que confere branch e título recusaria o kit no primeiro PR; PR pequeno e CI verde pesam no merge ([MSR'26, arXiv 2601.15195](https://arxiv.org/abs/2601.15195)); dois hosts com o mesmo `dono/repo` não podem dividir o arquivo; config derivada em silêncio roda sem áreas de risco | Formato fixo `sdd-kit/<card>-<slug>` e squash direto; caminho sem host; derivar em silêncio |
 
 ## 3. O fluxo (teto)
 
@@ -83,32 +95,34 @@ O upstream (seção 6) e o DDD estratégico (seção 14) são "desenho provisór
 |---|---|---|---|---|---|
 | U1 | Intake | `/sdd-kit:intake` | Ideia, pedido de cliente, relato de bug, conversa, transcrição | Pedido normalizado: origem, quem pediu, o que pediu, o que se sabe | agente |
 | U2 | Triagem | `/sdd-kit:intake` | Pedido | Tipo, escala, duplicados (`search_cards`, `search_docs`), contexto (se `domain` ≠ `off`) | usuário (um clique) |
-| U3 | Discovery | `/sdd-kit:discover` | Doc `triaged` | Problema: quem sofre, evidência (≥ 3 fontes independentes: entrevista, dado, relato), por que agora, restrições; validação de mercado se produto novo | agente |
+| U3 | Discovery | `/sdd-kit:discover` | Doc `triaged` | Problema: quem sofre, evidência (barra por tipo e por quem pediu, definida em `reference/spec-template.md`: 1 fonte para feature do próprio dono, 2 para feature de fora, 3 para projeto e produto novo), por que agora, restrições; validação de mercado se produto novo | agente |
 | U4 | Definição | `/sdd-kit:shape` | Doc `discovering` | PRD (6.4): problema, apetite, esboço da solução, P0 (≤ 5 itens), métrica de sucesso, contramétrica, riscos; posicionamento só em produto novo; proposta DDD (14.3) | agente |
 | U5 | Decisão | `/sdd-kit:decide` | Doc `shaped` | Veredicto do crítico + decisão `go`/`parked`/`killed` com motivo (6.5) | usuário |
-| U6 | Quebra | `/sdd-kit:breakdown` | Doc `go` (ou card `architecture`) | Projeto → marcos → cards; feature → cards. Cards `ready`, ligados ao doc nos dois lados | usuário |
+| U6 | Quebra | `/sdd-kit:breakdown` | Doc `go` (ou card `architecture`) | Projeto → marcos → cards; feature → cards. Cards no template único, com `ready-check` e goldfish `breakdown` verdes, trilha confirmada na mesma aprovação; `ready` (`standard`, `architecture`, `investigation`) ou `planned` (`trivial`, `fix`), ligados ao doc nos dois lados | usuário |
 | U7 | Resultado | `/sdd-kit:outcome` | Doc `broken_down` com todos os cards terminais, `released` há ≥ `outcome_window_days` | A métrica mexeu? Se não, o usuário decide voltar a U3 | usuário |
 
 ### 3.2 Downstream (card `ready` → software em produção)
 
 | # | Etapa | Comando | Entra | Sai | Decide |
 |---|---|---|---|---|---|
-| 2 | Grooming | `/sdd-kit:groom` | Card `captured` | Problema, critérios de aceite testáveis, fora de escopo, dependências, trilha proposta; curto: 7.1 | usuário |
+| 2 | Grooming | `/sdd-kit:groom` | Card `captured` | Card no template único (`reference/card-template.md`): critérios observáveis com prova, `done_when`, fora de escopo, decisões, áreas de risco, trilha; `ready-check` e goldfish `card` verdes; curto: 7.1 | usuário (de manhã) |
 | 3 | Planning (cadência) | `/sdd-kit:plan-cycle` | Cards `ready` | Ciclo: o que entra, ordem, dono do card | usuário |
 | 3.1 | Semana (cadência) | `/sdd-kit:week` | Cards do ciclo do usuário, agenda, prazos | Página da semana (8.2) | usuário |
-| 4 | Desenho | `/sdd-kit:design` | Card na trilha | `standard`: plano curto (7.2). `architecture`: RFC + ADR, com revisão de desenho | usuário, antes do código |
-| 5 | Execução | `/sdd-kit:build` | Plano aprovado (ou card, em `trivial`/`fix`/`incident`) | Branch com commits pequenos e gate verde (11.1 `gate`) | agente dono da branch |
+| 4 | Desenho | `/sdd-kit:design` | Card na trilha | `standard`: plano curto (7.2) com `plan-check` e goldfish `plan` verdes; aprovado, o card vai a `planned` (um card ou vários numa aprovação em lote). `architecture`: RFC + ADR, goldfish `rfc` | usuário, antes do código (de manhã) |
+| 5 | Execução | `/sdd-kit:build` | Card `planned` (plano aprovado em `standard`; card, em `trivial`/`fix`/`incident`) | Branch com commits pequenos, gate verde (11.1 `gate`), `done_when` verde no head | agente dono da branch |
 | 6 | PR | `/sdd-kit:pr` | Branch | PR com critério → evidência; "Como foi verificado" cita o SHA do head | agente dono; repete a cada push |
-| 7 | Review | `/sdd-kit:review` | PR com gate verde | Achados validados por revisor independente; escalação (7.4) | usuário, nos achados escalados |
+| 7 | Review | `/sdd-kit:review` | PR com gate verde | Achados validados por revisor independente; escalação (7.4) | usuário, nos achados escalados (sem babá: `blocked`) |
 | 8 | QA | `/sdd-kit:qa` | PR com CI verde, `has_ui: true` | Vídeo e relatório dos fluxos novos e de regressão (evidência em 10.6) | agente |
-| 9a | Entrega | `/sdd-kit:ship` | PR com gate e CI verdes no head, sem conflito | Aprovação do usuário registrada, merge, deploy no ambiente de teste, saúde e versão | usuário (aprova o merge) |
-| 10 | Aceite | `/sdd-kit:accept` | Card `delivered` | Evidência por critério | usuário ou dono do produto |
+| 9a | Entrega | `/sdd-kit:ship` | PR com gate e CI verdes no head, sem conflito | Aprovação registrada, rascunho → pronto, merge em `merge.target` (direto ou pela fila), deploy no ambiente de teste, saúde e versão | usuário (aprova o merge); sem babá: a entrada `merge_authorizations` (D31) |
+| 10 | Aceite | `/sdd-kit:accept` | Card `delivered` | Evidência por critério | usuário ou dono do produto (nunca sem babá) |
 | 9b | Produção | `/sdd-kit:ship --prod` | Card `accepted` (ou ver trilha) | Deploy em produção, saúde e versão; card `released` | usuário (sempre) |
 | 11 | Retro | `/sdd-kit:retro` (cadência) | Eventos dos cards terminais no período | Lições aprovadas, nos destinos da D9; ajuste de limiares | usuário |
 
-Sempre pergunta ao usuário, em qualquer trilha: deploy em produção (9b); mensagem a pessoa real (= qualquer canal fora do card, PR e doc do projeto, ou @menção/atribuição a outra pessoa); mudança em segredo ou credencial.
+Sempre pergunta ao usuário, em qualquer trilha: deploy em produção (9b); mensagem a pessoa real (= qualquer canal fora do card, PR e doc do projeto, ou @menção/atribuição a outra pessoa); mudança em segredo ou credencial. No modo sem babá esses itens nunca são perguntados nem feitos: a execução para com `blocked: hard_gate`, e o hook `hard-gate.sh` nega a chamada (D38).
 
-Aprovação do PR = o "sim" do usuário ao merge no 9a, gravado como `pr_comment` com marcador `sdd-kit:approved <sha>`. Uma autorização permanente dada pelo usuário em palavras, para um repositório e só para merge (nunca produção), vale como esse sim: o comentário a cita e nomeia o SHA do head conferido (v2.1). Vale igual para trilhas sem review. Não depende de aprovação no GitHub (dono único não aprova o próprio PR lá).
+Modo sem babá (D31, `reference/tracks.md`, "Unattended runs"): `/sdd-kit:flow --unattended` roda os cards `planned` do usuário de 5 a 9a sem perguntar, só com `autonomy: unattended` e uma entrada `merge_authorizations` para o repo e o `merge.target`, e só com config do projeto vinda de arquivo. A coluna "Decide" vira: etapas 2 e 4 de manhã, em lote; 5–9a o agente; achado escalado, aceite e 9b o usuário. Parada = evento `blocked` com motivo (D32), e o agente passa ao próximo card `planned` que é dele.
+
+Aprovação do PR = o "sim" do usuário ao merge no 9a, gravado como `pr_comment` com marcador `sdd-kit:approved <sha>`. Uma autorização permanente, para um repositório e uma branch alvo e só para merge (nunca produção), vale como esse sim: desde a 0.5.0 ela só conta gravada em `merge_authorizations` na config do usuário (D31), não dita na conversa; o comentário cita a entrada e nomeia o SHA do head conferido. Vale igual para trilhas sem review. Não depende de aprovação no GitHub (dono único não aprova o próprio PR lá).
 
 ## 4. Trilhas
 
@@ -118,10 +132,10 @@ Aprovação do PR = o "sim" do usuário ao merge no 9a, gravado como `pr_comment
 |---|---|---|---|---|
 | `trivial` | Trivial | normal | 1 | 5 → 6 → 9a → 9b |
 | `fix` | Correção | normal | 2 | 2 curto → 5 (teste que falha primeiro) → 6 → 7 leve → 9a → 10 → 9b |
-| `standard` | Padrão | normal | 3 | 2 → 4 (plano curto) → 5 → 6 → 7 → 8 se `has_ui` → 9a → 10 → 9b → 11 (evento) |
+| `standard` | Padrão | normal | 3 | 2 → 4 (plano curto, card → `planned`) → 5 → 6 → 7 → 8 se `has_ui` → 9a → 10 → 9b → 11 (evento) |
 | `architecture` | Arquitetura | normal | 4 | 2 → 4 (RFC + ADR + revisão de desenho) → `/sdd-kit:breakdown` em cards de outras trilhas; o card pai fecha quando os filhos fecham (5.1) |
 | `investigation` | Investigação | investigação | — | `/sdd-kit:investigate` com prazo definido pelo usuário (padrão 1 dia de trabalho); produz conhecimento, não código, gravado em comentário no card ou ADR; no fim reclassifica o mesmo card ou o cancela |
-| `incident` | Incidente | incidente | — | 5 → 6 → 9b (produção, pergunta) → postmortem e card de prevenção, criados na classificação |
+| `incident` | Incidente | incidente | — | 5 → 6 → 9a (só merge, 0.5.0) → 9b (produção, pergunta) → postmortem e card de prevenção, criados na classificação |
 
 - "Acima" e "abaixo" valem só na faixa normal (`trivial` < `fix` < `standard` < `architecture`).
 - Invariantes: o gate nunca é pulado. Burocracia adiada não é removida: o que é adiado vira card na classificação (4.5).
@@ -148,14 +162,18 @@ fix (Correção) · bug reproduzível em <arquivo>, causa clara, sem área de ri
 
 ### 4.4 Reclassificação durante o trabalho
 
-Alarmes que param e propõem nova trilha:
+Alarmes durante o trabalho (fonte única: `reference/tracks.md`, "Alarms during work"). Com usuário presente, param e propõem; sem babá, viram `blocked` (D32):
 
-| Alarme | Limiar |
-|---|---|
-| Diff acima da estimativa | tamanho > `size_alarm_factor` (padrão 2) × estimativa e > 50 linhas |
-| Área de risco não prevista | qualquer arquivo do diff casa um `path`, ou um `topic` aparece |
-| Desconhecido | o agente não consegue escrever o teste que falha ou o plano em 30 min de trabalho → propõe `investigation` |
-| Para baixo | `standard` terminado com ≤ 30 linhas e sem área de risco pode pular o QA, só com confirmação; nunca abaixo do mínimo de risco |
+| Alarme | Limiar | Com usuário | Sem babá |
+|---|---|---|---|
+| Plano acima do orçamento (build, antes de codar) | linhas que o plano aprovado pede > `size_alarm_factor` (padrão 2) × o `~<n> linhas` do card | volta ao design | `blocked: scope_change` |
+| Diff acima da estimativa | tamanho > `size_alarm_factor` × estimativa e > 50 linhas | propõe nova trilha | `blocked: scope_change` |
+| Área de risco não prevista | arquivo do diff casa um `path`, ou um `topic` aparece, fora do plano e das `Áreas de risco` do card | pergunta | `blocked: risk_area` |
+| Desconhecido | `debug_attempts` > 3 no card (contado por `run-state.sh`), ou nenhum teste que falha nem plano para um critério | propõe `investigation` | `blocked: retry_budget` |
+
+- Sai o limiar de "30 min de trabalho" (v2.2): o agente não mede tempo, e o contador `debug_attempts` é dado (0.5.0).
+- Sai o alarme "para baixo": o QA não é pulado por pergunta; roda exatamente quando `has_ui: true` e o diff toca `ui_paths`.
+- Orçamentos por card no modo sem babá (`counters.json`): `ci_red` ≤ 3, `review_rounds` ≤ 3, `debug_attempts` ≤ 3; passou, `blocked: retry_budget`.
 
 ### 4.5 Burocracia adiada
 
@@ -169,12 +187,13 @@ Alarmes que param e propõem nova trilha:
 
 ```
 <!-- sdd-kit:event v1 -->
-kit: 0.3.1 · cmd: build · state: in_progress · track: fix · proposed: fix · confirmed: fix
+kit: 0.5.0 · cmd: build · state: in_progress · track: fix · proposed: fix · confirmed: fix
 change: {from: fix, to: standard, reason: risk_area}
 outcome: {review_blocker: 0, rework: 0, test_env_bug: 0}
 ```
 
 - `reason` é enum: `size`, `risk_area`, `unknown`, `scope_change`, `user_choice`; num cancelamento valem também `moved_upstream` e `children_canceled` (v2.2). Sem texto livre, sem nome de pessoa.
+- 0.5.0: o bloco é escrito e lido só por `scripts/events.py` (`render`, `parse`, `state`, `plan-hash`), e só conta de autor autorizado (D33). Linhas novas: `reason` + `detail` (uma linha, ≤ 200 caracteres, a única de texto livre) e `blocked_from` num `blocked`; `merged`, `head`, `phase`, `checks` (ex.: `ready-check pass · goldfish card pass r1`), `counters` e `config: {source: file|derived, sha}`. Chave fora da lista é recusada.
 - Destino por `calibration` (11.1): `card_comment` (padrão, D21) ou `local` (`~/.local/share/sdd-kit/calibration/<projeto>.jsonl`) para tracker compartilhado com cliente ou público; `off` desliga.
 - Comparar projetos: só o resumo numérico sai da ferramenta, nunca texto do card.
 - `owner_inputs` (0.4.0): paradas que esperaram o dono entre a aprovação do plano e o fim da review, menos a aprovação do merge. Só a review completa escreve; é cumulativo, então vale o evento mais novo do card. Contagem desconhecida (corpo do PR sem a lista de paradas) vira `owner_inputs: unknown`. Em `standard` decide a review mais nova: sem a chave ou com `unknown` o card fica sem medida, nunca zero, e um card `standard` entregue sem review também (estado `delivered`, `accepted` ou `released`, ou linha `approved`). Exceção: uma review sem a chave logo depois de um evento que recebeu a chave de uma linha local mantém aquele valor quando a linha está mais perto, no tempo, dessa review do que do evento em que caiu (foi gravada um pouco antes do comentário). Nas outras trilhas vale o evento mais novo que tem a chave.
@@ -184,7 +203,7 @@ outcome: {review_blocker: 0, rework: 0, test_env_bug: 0}
 
 ### 5.1 Card
 
-Estados: `captured`, `ready`, `in_cycle`, `in_progress`, `in_review`, `in_qa`, `delivered`, `accepted`, `released`, `blocked`, `canceled`. Terminais: `released`, `canceled` ("card fechado" = terminal). "Card pronto" = `ready`.
+Estados, em ordem: `captured`, `ready`, `in_cycle`, `planned`, `in_progress`, `in_review`, `in_qa`, `delivered`, `accepted`, `released`; mais `blocked` e `canceled`. Terminais: `released`, `canceled` ("card fechado" = terminal). "Card pronto" = `ready`; "card planejado" = `planned` (0.5.0, D32): prontidão passou e, em `standard`, plano aprovado; o build pode começar, com ou sem babá.
 
 | De | Para | Comando | Quem dispara | Guarda | Operação |
 |---|---|---|---|---|---|
@@ -193,7 +212,9 @@ Estados: `captured`, `ready`, `in_cycle`, `in_progress`, `in_review`, `in_qa`, `
 | — | `ready` | breakdown | usuário aprova a quebra | critérios, link ao doc ou ao pai | `create_card`, `link` |
 | `ready` | `in_cycle` | plan-cycle | usuário | — | `set_cycle`, `set_state` |
 | `in_cycle` | `ready` | plan-cycle | usuário tira do ciclo | — | `set_cycle(null)` |
-| `captured`, `ready`, `in_cycle` | `in_progress` | flow → build | usuário confirma a trilha | `trivial`/`incident`/`investigation` aceitam `captured`; as demais exigem `ready` ou `in_cycle` | `set_state`, `comment` |
+| `ready`, `in_cycle` | `planned` | design (`standard`, plano aprovado, um card ou em lote) | usuário, de manhã | `ready-check.py` e `plan-check.py` verdes; goldfish `card` e `plan` sem bloqueante; bloco de plano com `sdd-kit:plan-approved <hash>` de autor autorizado | `set_state`, `comment` |
+| `captured`, `ready` | `planned` | groom (`fix`, `trivial`) ou breakdown | usuário aprova o card | `ready-check.py` verde; trilha confirmada | `set_state`, `comment` |
+| `captured`, `ready`, `in_cycle`, `planned` | `in_progress` | flow → build | usuário confirma a trilha (com usuário); o evento `planned` (sem babá) | `trivial`/`incident`/`investigation` aceitam `captured`; `standard` exige `planned`; sem babá, só `planned` | `set_state`, `comment` |
 | `in_progress` | `in_review` | pr | agente dono | gate verde no head | `open_pr`, `set_state` |
 | `in_review`, `in_qa` | `in_progress` | review, qa, flow | usuário aceita achado bloqueante, ou CI vermelho | — | `set_state` |
 | `in_review` | `in_qa` | qa | agente | `has_ui` e review sem bloqueante aberto | `set_state` |
@@ -202,8 +223,8 @@ Estados: `captured`, `ready`, `in_cycle`, `in_progress`, `in_review`, `in_qa`, `
 | `delivered` | `in_progress` | accept | usuário rejeita | nova branch | `set_state` |
 | `accepted`; `delivered` (`trivial`); `in_review` (`incident`, com merge) | `released` | ship --prod | usuário, sempre | saúde ok; versão em produção = SHA | `deploy(prod)`, `health`, `deployed_version` |
 | `captured` (card de review pós-incidente, nasce classificado `standard`) | `released` | review (modo pós-incidente) | usuário | review feito; cada achado mantido vira card `fix` | `set_state`, `comment` (v2.2) |
-| não terminal | `blocked` | qualquer | agente, com motivo | estado anterior gravado no evento | `set_state`, `comment` |
-| `blocked` | estado anterior | flow | usuário ou agente | dependência resolvida | `set_state` |
+| não terminal | `blocked` | qualquer | agente, com motivo | `blocked_from`, `reason` (enum de D32) e `detail` no evento; sem babá, toda parada passa por aqui | `set_state`, `comment`, `ensure_label(blocked)` |
+| `blocked` | `blocked_from` | flow | usuário resolve a decisão do digest, ou agente quando a causa sumiu | motivo resolvido; `events.py` dá o `resume_state` | `set_state` |
 | não terminal | `canceled` | flow, groom, investigate, plan-cycle; intake só para card `upstream-pending` levado a doc (`moved_upstream`); fechamento de pai `architecture` (`children_canceled`) | usuário | motivo do enum | `set_state`, `comment` |
 
 - Pai `architecture`: fica `in_progress`; vai a `released` quando todos os filhos são terminais e ao menos um é `released`, ou a `canceled` se todos foram cancelados. Quem fecha: o comando que leva o último filho a terminal (`ship --prod`, ou um cancelamento), pela verificação de pai do CONTRACT.
@@ -223,9 +244,14 @@ Estados: `intake`, `triaged`, `discovering`, `shaped`, `go`, `parked`, `killed`,
 | `discovering` | `shaped` | shape | agente | PRD com todos os campos de 6.4 |
 | `shaped` | `go` / `parked` / `killed` | decide | usuário | veredicto do crítico exibido |
 | `shaped` | `discovering` | decide | usuário | crítico deu `NEEDS_CONTEXT` |
-| `parked` | `triaged` | intake | usuário | pedido voltou |
-| não terminal | `duplicate` | qualquer | usuário | doc existente ligado |
-| `go` | `broken_down` | breakdown | usuário aprova a quebra | cards criados e ligados |
+| `shaped` | `go` / `parked` / `killed` | decide (sobreposição) | dono | crítico deu `NEEDS_CONTEXT` e o dono sobrepõe com motivo (`Sobreposto pelo dono: <motivo>` em `## Crítica`; o evento mantém o veredicto) |
+| `intake` | `killed` | intake | agente, após o usuário confirmar `bug` ou `melhoria` | pedido virou card (`movido para o card <url>` em `## Decisão`; o doc nunca fica em `intake`) |
+| `parked` | `triaged` | intake | usuário | pedido voltou, ou o dono reabre de propósito (`/sdd-kit:intake <doc>`) |
+| não terminal | `duplicate` | intake | usuário | dois docs abertos para o mesmo pedido: o mais novo liga ao mantido |
+| `go` | `shaped` | breakdown | usuário | as fatias passam do apetite e nenhum corte mantém todo P0 |
+| `go` | `broken_down` | breakdown | usuário aprova a quebra | cards criados e ligados, todos com `ready-check` e goldfish `breakdown` verdes |
+| `broken_down` | `killed` | outcome | agente | todos os cards `canceled`, nenhum `released` |
+| `broken_down` | `parked` | outcome | usuário | apetite estourado com cards abertos e o usuário estaciona |
 | `broken_down` | `measured` | outcome | usuário | cards terminais e janela cumprida |
 | `measured` | `discovering` | outcome | usuário | métrica não mexeu e usuário quer tentar de novo (novo ciclo no mesmo doc) |
 
@@ -234,7 +260,7 @@ Crítico `BLOCKED` não muda o estado: o doc fica `shaped` e volta para `/sdd-ki
 ### 5.3 Mapeamento para a ferramenta (D26)
 
 - Obrigatório no `states` do `.sdd-kit.yml`: `ready`, `in_progress`, `in_review`, `released`, `canceled`. O schema recusa a config sem eles.
-- Opcional, com colapso: `captured`→`ready`, `in_cycle`→`ready`, `in_qa`→`in_review`, `delivered`→`in_review`, `accepted`→`in_review`, `blocked`→estado atual + rótulo `blocked` (ou comentário, sem `labels`).
+- Opcional, com colapso: `captured`→`ready`, `in_cycle`→`ready`, `planned`→`in_cycle` quando mapeado, senão `ready`, `in_qa`→`in_review`, `delivered`→`in_review`, `accepted`→`in_review`, `blocked`→estado atual + rótulo `blocked` (ou comentário, sem `labels`; sem babá o rótulo nunca é criado, o evento diz que falta).
 - O estado do kit é o do último evento; o da ferramenta é projeção. Estado da ferramenta sem mapeamento reverso → `unknown`: o flow para e pergunta. Estado da ferramenta que contradiz o último evento (movido à mão): o flow mostra os dois e pergunta; nunca adivinha.
 - Docs: mesma regra, campo `upstream.states`; obrigatório `triaged`, `go`, `parked`, `killed`.
 
@@ -248,7 +274,7 @@ Duas classificações distintas: upstream = o que é isso? (tipo e escala); down
 |---|---|---|
 | Bug | U1 → U2 → card `captured` (reprodução vira critério) → downstream | não |
 | Melhoria pequena | U1 → U2 → card `captured` → downstream | não |
-| Feature | U1 → U2 → U3 curta (as 3 fontes, sem validação de mercado, prazo de 1 dia) → U4 → U5 → U6 → U7 | sim |
+| Feature | U1 → U2 → U3 curta (1 fonte se o pedido é do próprio dono, `owner_judgment` aceito; 2 independentes se vem de fora; sem validação de mercado) → U4 → U5 → U6 → U7 | sim |
 | Projeto | U1 a U7, com marcos na quebra | sim |
 | Produto novo | U1 a U7, com validação de mercado na U3 | sim |
 | Nada | Duplicado: liga ao existente; pergunta: responde; fora de escopo: doc `killed` com motivo | só fora de escopo |
@@ -258,10 +284,11 @@ Duas classificações distintas: upstream = o que é isso? (tipo e escala); down
 | Origem | Estado inicial | Leva | Trilha |
 |---|---|---|---|
 | Intake (bug, melhoria) | `captured` | reprodução ou pedido, rótulo de contexto (se `domain` ≠ `off`), origem | o flow propõe |
-| Breakdown (U6) | `ready` | critérios, rótulo de contexto, link ao doc nos dois lados, marco | o breakdown sugere o mínimo; o flow propõe e o usuário confirma |
+| Breakdown (U6) | `ready` ou `planned` (`trivial`, `fix`) | card no template único: critérios com prova, `done_when`, decisões e linhas de critério copiadas do PRD (nunca evidência nem dado de quem pediu), termos, áreas de risco, rótulo de contexto, link ao doc nos dois lados, marco | o breakdown propõe e o usuário confirma na aprovação da quebra (0.5.0; antes nascia `track: none`) |
 
 - O intake não chama o flow; termina com o link do card e a sugestão do comando.
-- Card `ready` com critérios e rótulo de contexto pula o groom, salvo se a checagem do glossário falhar (só com `domain` ≠ `off`).
+- Card `ready` que passa no `ready-check.py` pula o groom, salvo se a checagem do glossário falhar (só com `domain` ≠ `off`); card `planned` pula groom e design e não repergunta a trilha.
+- O card se sustenta sozinho: o downstream não depende do doc do upstream (que pode faltar na nuvem); `Fonte:` é link para humanos.
 
 ### 6.3 Onde vive o upstream (D17)
 
@@ -293,13 +320,21 @@ Duas classificações distintas: upstream = o que é isso? (tipo e escala); down
 
 ## 7. Downstream: regras das etapas
 
+### 7.0 Card (template único, 0.5.0)
+
+`reference/card-template.md`, usado por groom, to-tickets e breakdown, com títulos fixos: `## Problema`, `## O que entrega`, `## Critérios de aceite` (cada um `- [ ] <critério> · prova: <teste ou comando>`, observável, de preferência EARS `Quando <gatilho>, <sistema> deve <resposta>`; palavras vagas recusadas), `## Como verificar` (bloco `done_when`: um comando por linha, cada um sai 0), `## Fora de escopo`, `## Decisões` (com `Assumido:`), `## Termos`, `## Contrato` (só entre contextos), `## Áreas de risco`, `## Dados e ambiente`, `## Reversão`, `## Dependências`, `Trilha: <id> · ~<n> linhas`, `Fonte:`. Pronto = `ready-check.py` sai 0 (seções não vazias, todo critério com prova, `done_when` com ≥ 1 comando, nenhum `TBD`/`TODO`/`???`/`[NEEDS CLARIFICATION`/`a definir`, trilha válida; `trivial` isento), depois goldfish `card` sem bloqueante (D34, D35).
+
 ### 7.1 Grooming curto (`fix`)
 
-Reprodução (passos), resultado esperado, resultado atual, critério de aceite = o teste que vai falhar primeiro.
+Reprodução (passos), resultado esperado, resultado atual, critério de aceite = o teste que vai falhar primeiro; no template único, com `done_when`.
 
 ### 7.2 Plano curto (`standard`)
 
-Objetivo (1 linha), arquivos que mudam, fatos conferidos, resultados das escritas, princípios, contrato de autonomia, passos (≤ 7), testes novos, riscos, como verificar. Passou de 7 passos ou de um contexto: propõe `architecture`.
+Seções fixas: `## Objetivo` (1 linha), `## Arquivos que mudam`, `## Fatos conferidos`, `## Resultados das escritas`, `## Princípios`, `## Contrato de autonomia` (as quatro desde a 0.4.0, abaixo), `## Passos` (≤ 7, cada um com `critérios:` e `arquivos:`), `## Testes novos`, `## Testes de aceite` (travados: `sha256:` do arquivo, ou `pendente` até o build escrevê-lo vermelho), `## Decisões`, `## Riscos`, `## Como verificar` (bloco `done_when`, que parte do do card). Passou de 7 passos ou de um contexto: propõe `architecture`.
+
+- Checagem antes da aprovação: `plan-check.py` (todo critério → ≥ 1 passo e ≥ 1 teste ou comando `done_when`; todo passo com arquivos, e todo arquivo na lista), depois goldfish `plan` (prontidão, detalhes do código, zoom-out). O ponytail `full` corta dentro do escopo; corte de escopo é pergunta da aprovação (D36).
+- Aprovação em lote: vários cards num `Aprovo os planos?`, decisões antes, uma por mensagem (D37). Aprovado: bloco `sdd-kit:plan v1` + `sdd-kit:plan-approved <hash>` (hash de `events.py plan-hash`, texto normalizado para sobreviver à re-renderização do tracker); card → `planned`.
+- Testes de aceite travados (D39): o build nunca edita um; spec × teste em desacordo → `blocked: spec_contradiction`; o review reprova diff que os edita.
 
 Desde a 0.4.0, quatro seções tiram do build as paradas evitáveis (primeira rodada real):
 
@@ -310,6 +345,13 @@ Desde a 0.4.0, quatro seções tiram do build as paradas evitáveis (primeira ro
 
 No build de `standard`, cada passo vira um commit revisado por um subagente de contexto limpo; o gate roda uma vez, no fim.
 
+### 7.2.1 Build sem babá
+
+- Início de toda sessão (entrada ou reentrada): lê `progress.md`, o bloco de progresso do PR e `git log`, e roda o comando mais rápido do gate no head; vermelho num head que a execução não tocou → `blocked: external_down` ([Anthropic, 2025-11-26](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)).
+- Antes de codar: `plan-check.py` de novo e orçamento de tamanho (4.4). O build aceita reentrada em `in_progress` e `in_review` na branch existente (correção de review, CI vermelho, QA).
+- Converge, antes do PR: cada critério com sua prova no head e todo `done_when` verde (`run-state.sh verify`); lacuna dentro do plano vira passo feito agora, fora dele `blocked: scope_change`, nunca pergunta no meio fora das paradas do contrato de autonomia e dos itens de "sempre perguntar" ([Codex ExecPlans](https://developers.openai.com/cookbook/articles/codex_exec_plans)). O PR nasce rascunho no primeiro commit (o bloco de progresso nele sobrevive à compactação) e só sai de rascunho com o gate local inteiro verde ([MSR'26](https://arxiv.org/abs/2601.15195): cada check de CI que falha baixa a chance de merge).
+- O hook Stop (D38) não deixa a sessão acabar com `done_when` vermelho no head, salvo parada gravada.
+
 ### 7.3 Gate
 
 `gate` = lista de comandos rodados em ordem na raiz do repo; verde = todos com saída 0. CI é separado (`pr_status.ci`) e também precisa estar verde para o 9a.
@@ -318,7 +360,10 @@ No build de `standard`, cada passo vira um commit revisado por um subagente de c
 
 - Completo (`standard`): pr-review (contra card, regras do repo, execução real e desenho) + silent-failure-hunter + pr-test-analyzer, com validador independente.
 - Leve (`fix`, `incident` pós-merge): um revisor independente; confere critério → evidência, correção do diff e teste que falhava; sem eixo de desenho.
-- Vão ao usuário: achado que muda escopo, contrato público, dado salvo, segurança, ou que o validador marca bloqueante. O resto o dono corrige sem perguntar.
+- Vão ao usuário: achado que muda escopo, contrato público, dado salvo, segurança ou área de risco (sem babá: `blocked: needs_decision` ou `risk_area`). O resto mantido o dono corrige sem perguntar, contando `review_rounds`.
+- Independência (0.5.0): o revisor recebe só card, diff num SHA fixo, regras do repo e plano; nunca mensagem de commit, corpo nem comentário do PR (onde o raciocínio do autor aparece). Só o validador independente descarta ou rebaixa achado, também no review leve; a sessão autora nunca. Achado `blocker`/`major` só dispara correção ou parada depois de confirmado por ele.
+- Critério "não atendido" ou "não verificável" é `blocker`: não existe "pronto para aprovação" parcial.
+- Teste de aceite travado editado: `blocker` sem validação (D39). Linha de minimalidade do ponytail: todo arquivo mudado está no plano ou justificado; nunca aponta teste do plano, validação de fronteira de confiança nem código de segurança.
 - Saída: achados + "pronto para aprovação" ou "bloqueado". A aprovação é a do 9a.
 
 ### 7.5 Etapa 8 e o plugin de design
@@ -369,13 +414,15 @@ Durante a semana: `/sdd-kit:week` de novo reabre o plano (o que escorregou, mudo
 - A sessão do usuário orquestra (`/sdd-kit:flow`).
 - Cada card em execução: worktree própria, um dono. O dono é gravado num evento `owner` no card (`branch`, `session`, `since`).
 - `build` e `pr` recusam push se o último evento `owner` não é desta sessão.
-- `/sdd-kit:handoff <card> <para>` grava o novo dono (passo 7; antes dele, a sessão do usuário é sempre a dona).
+- `/sdd-kit:handoff <card> <para>` grava o novo dono (passo 7; antes dele, a sessão do usuário é sempre a dona). Execução sem babá exige `SDD_KIT_SESSION` explícito e nunca grava `user` como dono.
+- Atores autorizados (D33, fonte única em `reference/tracks.md`, "Owner, actors and execution permission"): evento, `sdd-kit:approved`, `sdd-kit:plan-approved` e `sdd-kit:authorization` só contam de `authorized_actors` (padrão: `whoami` + quem tem `actor_permission` write ou admin). O resto vai para a lista `ignored` do `events.py`, mostrada ao usuário e nunca seguida.
+- Permissão de execução (review, QA): o head do PR está neste repo (não é fork) e o autor é ator autorizado; senão o review só lê e o QA não sobe o app (sem babá: `blocked: needs_decision`).
 - Quem não é dono propõe por `pr_comment`; o dono lê com `list_pr_comments`.
 - Worktree: o `ship` do dono a remove depois do merge; o flow lista worktrees de cards terminais e remove com confirmação.
 
 ### 9.2 Contrato de independência (D28)
 
-O revisor (review, QA, crítico da U5, revisão de desenho) recebe só: card, diff num SHA fixo, regras do repo, plano ou RFC aprovado. Nunca o transcript de quem escreveu. Roda como subagente novo (v1), `claude -p`, ou sessão separada (passo 7). Passos em sequência no contexto do autor não contam como review.
+O revisor (review, QA, crítico da U5, revisão de desenho, goldfish) recebe só: card, diff num SHA fixo, regras do repo, plano ou RFC aprovado (o goldfish: só o documento, a persona, as regras e uma lista de leitura). Nunca o transcript de quem escreveu, nem mensagens de commit, corpo ou comentários do PR (0.5.0). Roda como subagente novo (v1), `claude -p`, ou sessão separada (passo 7). Passos em sequência no contexto do autor não contam como review.
 
 - Só leitura = não edita código e não faz push na branch. QA pode escrever evidência (10.6) e comentários.
 - QA roda o app num checkout destacado do SHA, numa worktree própria.
@@ -388,7 +435,7 @@ Skills pedem operações e capacidades genéricas; nunca recursos ou nomes da fe
 
 Capacidades: `search`, `relations`, `labels`, `cycles`, `milestones`, `due_dates`, `attachments`, `share_readonly`. Sem a capacidade, a skill usa o fallback da tabela 10.3.
 
-Erros comuns a toda operação: `not_found`, `auth_failed`, `state_unmapped`, `capability_missing`, `rate_limited`, `conflict`. Reação: `auth_failed` → para e diz o comando de login; `capability_missing` → fallback; `rate_limited` → espera e tenta 3 vezes; o resto → para e mostra.
+Erros comuns a toda operação: `not_found`, `auth_failed`, `state_unmapped`, `capability_missing`, `rate_limited`, `conflict`, `timeout` (0.5.0). Reação: `auth_failed` → para e diz o comando de login; `capability_missing` → fallback; `rate_limited` → espera e tenta 3 vezes; `timeout` → para (sem babá: `blocked: external_down` em deploy e saúde, `ci_timeout` em CI e fila); o resto → para e mostra. Sem babá, toda parada deixa um evento `blocked` no card: parada sem evento é bug.
 
 ### 10.2 Operações
 
@@ -407,11 +454,18 @@ Tipos: `CardRef{id, url, title, kit_state}`; `Card = CardRef + {body, tool_state
 | card | `list_comments` | id, marker? | Comment[] |
 | card | `link` / `list_links` | from, to, kind (`parent`, `blocks`, `relates`, `duplicate`) / id | — / Link[] |
 | card | `create_milestone` | escopo, nome, prazo? | id |
-| code | `open_pr` / `update_pr` | branch, título, corpo / pr, campos | PR{number, url, head_sha} |
+| card | `ensure_label` | nome | `exists` / `created`; só rótulos do kit; sem babá nunca cria (`capability_missing`) (0.5.0) |
+| code | `open_pr` / `update_pr` | branch, título, corpo, rascunho? / pr, campos | PR{number, url, head_sha}; `find_pr_by_branch` antes, nunca um segundo PR para a branch |
+| code | `find_pr_by_branch` | branch | PR mais novo (qualquer estado) ou nada (0.5.0) |
+| code | `set_pr_draft` / `close_pr` | pr, bool / pr | — (idempotentes; `close_pr` recusa PR mergeado) (0.5.0) |
+| code | `default_branch` | — | nome da branch (0.5.0) |
+| code, card, doc | `whoami` / `actor_permission` | — / login | login / `admin`…`none` (0.5.0, D33) |
+| code | `wait_ci` | pr, head, minutos | `green`, `red`, `none` ou `pending_timeout`; `pending` nunca vira merge; `none` só em repo sem CI (0.5.0) |
+| code | `enqueue_merge` | pr, head, método | merge_sha ou `pending_timeout` (fila de merge, `merge.queue: true`) (0.5.0) |
 | code | `pr_status` | pr | {ci, mergeable, conflicts, reviews, head_sha} |
 | code | `pr_comment` / `list_pr_comments` | pr, corpo / pr | id / Comment[] |
-| code | `merge_pr` | pr, método (padrão `squash`) | merge_sha; apaga o branch remoto (nunca de fork), nunca o local nem a worktree; erros `not_mergeable`, `ci_red` |
-| deploy | `deploy` | env (`test`, `prod`), ref | deploy_id |
+| code | `merge_pr` | pr, head aprovado, método (padrão `merge.method`, senão `squash`) | merge_sha; idempotente (PR já mergeado nesse head devolve o merge_sha); apaga o branch remoto (nunca de fork), nunca o local nem a worktree; erros `not_mergeable`, `ci_red` |
+| deploy | `deploy` | env (`test`, `prod`), ref | deploy_id; morto depois de `deploy.<env>.timeout_minutes` (padrão 30) → `timeout` |
 | deploy | `health` | env | {ok, detalhe} |
 | deploy | `deployed_version` | env | sha |
 | doc | `create_doc` / `read_doc` / `update_doc` | campos / id / id, campos | Doc |
@@ -439,17 +493,18 @@ Tipos: `CardRef{id, url, title, kit_state}`; `Card = CardRef + {body, tool_state
 | 3.1 week | `list_cards`, `list_events`, `publish_page`, `update_page`, `read_page_state` | sem `due_dates`: sem prazo, listado à parte |
 | 4 design | `read_card`, `comment` | — |
 | 5 build | `read_card`, `set_state`, `comment`, `list_comments` | — |
-| 6 pr | `open_pr`, `update_pr`, `pr_status`, `set_state` | — |
+| 6 pr | `find_pr_by_branch`, `open_pr`, `update_pr`, `pr_status`, `set_state` | — |
 | 7 review | `pr_status`, `list_pr_comments`, `pr_comment` | — |
 | 8 qa | `store_evidence`, `pr_comment`, `set_state` | — |
-| 9a/9b ship | `pr_status`, `merge_pr`, `deploy`, `health`, `deployed_version`, `set_state`, `list_links` | — |
+| 9a/9b ship | `pr_status`, `wait_ci`, `set_pr_draft`, `merge_pr` ou `enqueue_merge`, `deploy`, `health`, `deployed_version`, `set_state`, `list_links` | sem fila: `merge_pr` |
+| status | `list_cards`, `list_comments`, `find_pr_by_branch`, `pr_status` | só-PR: PRs abertos com bloco de evento |
 | 10 accept | `read_card`, `store_evidence`, `comment`, `set_state` | — |
 | 11 retro | `list_cards`, `list_comments` | — |
-| flow | `read_card`, `create_card`, `link`, `comment`, `list_comments`, `set_state` | — |
+| flow | `read_card`, `create_card`, `link`, `comment`, `list_comments`, `set_state`, `whoami`, `actor_permission`, `ensure_label` | sem `labels`: o evento diz que falta |
 
 ### 10.4 Conformidade
 
-`adapters/<ferramenta>/conformance.md`: um caso por operação (chamada, resultado esperado, erro esperado). Roda pelo mantenedor, antes de cada versão minor, contra uma equipe de teste no tracker e um repo de teste do próprio mantenedor; adaptador de terceiro só entra com o relatório anexado ao PR.
+`adapters/<ferramenta>/conformance.md`: um caso por operação (chamada, resultado esperado, erro esperado). Roda pelo mantenedor, antes de cada versão minor, contra uma equipe de teste no tracker e um repo de teste do próprio mantenedor; adaptador de terceiro só entra com o relatório anexado ao PR. 0.5.0: casos das operações novas em Linear, GitHub (incluída a REST) e Notion, e `adapters/none/conformance.md` para o modo só-PR; escritos, ainda não rodados contra ferramenta real (`docs/real-use.md`).
 
 ### 10.5 Primeiros adaptadores
 
@@ -466,10 +521,10 @@ Linear (card, por conector), só-PR (card = PR, `tracker: none`), GitHub (code, 
 Onde o kit procura, nesta ordem (0.3.2, pedido do dono: nada do kit na raiz dos repos):
 1. `$SDD_KIT_PROJECT_CONFIG`;
 2. `.sdd-kit.yml` na raiz do repo (opcional, para o time que quer versionar);
-3. `~/.config/sdd-kit/projects/<dono>/<repo>.yml`, pelo remote `origin`;
-4. nenhum: o kit deriva `tracker: none`, `code_host` pelo remote e o `gate` da seção de gate do `AGENTS.md` ou do `CLAUDE.md` (pergunta uma vez se não houver) e oferece salvar no item 3, fora do repo.
+3. `${XDG_CONFIG_HOME:-~/.config}/sdd-kit/projects/<host>/<dono>/<repo>.yml`, pelo remote `origin`, em minúsculas (0.5.0, D40: com host; o caminho da 0.3.x, `projects/<dono>/<repo>.yml`, ainda carrega, com aviso de migração e o comando `mv`). `project-config.sh --repo-key` imprime `<host>/<dono>/<repo>` (o mesmo valor de `merge_authorizations.repo`);
+4. nenhum: com usuário presente, o kit avisa alto (`config: derived (...)`, repetido em toda linha de preflight), deriva `tracker: none`, `code_host` pelo remote e o `gate` da seção de gate do `AGENTS.md` ou do `CLAUDE.md` (pergunta uma vez se não houver) e oferece salvar no item 3, fora do repo. Sem babá, nunca deriva: `blocked: missing_requirement`.
 
-`scripts/project-config.sh` resolve a ordem; `tests/project-config.sh` a testa. Os campos abaixo valem para qualquer um dos lugares.
+`scripts/project-config.sh` resolve a ordem; `tests/project-config.sh` a testa. Os campos abaixo valem para qualquer um dos lugares. Todo evento leva `config: {source: file|derived, sha}`, para que uma execução com outra config apareça no card.
 
 
 Schema: `schema/sdd-kit.schema.json`, JSON Schema draft 2020-12.
@@ -499,6 +554,17 @@ Schema: `schema/sdd-kit.schema.json`, JSON Schema draft 2020-12.
 | `calibration` | string | não | `card_comment` | `card_comment`, `local`, `off` |
 | `evidence` | string | não | `card_attachment` | `card_attachment`, `local` |
 | `confirm` | string | não | — | `always` (força o modo para todos no projeto) |
+| `qa` | `{start, url}` | não | — | como subir o app para o QA (v2.2) |
+| `deploy.<env>.timeout_minutes` | inteiro | não | `30` | o comando de deploy morre depois disso → `timeout` (0.5.0) |
+| `branch_format` | string | não | `sdd-kit/{card}-{slug}` | variáveis `{type}`, `{card}` (id em minúsculas ou `nocard`), `{slug}` (≤ 40); precisa de `{card}` ou `{slug}`; ex.: `{type}/{card}-{slug}` (0.5.0) |
+| `pr_title_format` | string | não | `{type}: {summary}` | `{type}`, `{scope}`, `{summary}` (obrigatório), `{card}` (id como escrito) (0.5.0) |
+| `pr_body_refs` | string | não | `""` | linha no corpo do PR, ex.: `Fixes {card}` (0.5.0) |
+| `merge` | `{method, queue, target}` | não | `{squash, false, branch padrão}` | `method`: `squash`, `merge`, `rebase`; `queue: true` → `enqueue_merge`; `target` = base de todo PR de card (0.5.0) |
+| `authorized_actors` | lista de string | não | `whoami` + write/maintain/admin | logins do GitHub; `linear:<id>`, `notion:<id>` (0.5.0, D33) |
+| `ci` | `{wait_minutes, poll_seconds}` | não | `{30, 60}` | limites do `wait_ci`; passou → `blocked: ci_timeout` (0.5.0) |
+| `planning` | `{max_decisions}` | não | `{7}` | decisões perguntadas por card ou doc (0.5.0, D37) |
+
+Ausentes os campos de branch, título, corpo e merge, o flow lê a convenção do `AGENTS.md`/`CLAUDE.md` e propõe os campos uma vez, num bloco YAML; grava só com o sim. Sem babá, usa o que o arquivo de instruções diz e lista a proposta no resumo do fim.
 
 Exemplo:
 
@@ -528,16 +594,17 @@ deploy:
 ### 11.2 Config do usuário
 
 - Caminho: `$XDG_CONFIG_HOME/sdd-kit/config.yml` (padrão `~/.config/sdd-kit/config.yml`); na nuvem, o caminho em `SDD_KIT_CONFIG` ou nenhum (padrões valem). Schema `schema/user-config.schema.json`.
-- Campos: `version`, `confirm` (`always` | `risky`, padrão `always`), `ideas` (`doc_tool`, `location`), `week` (`calendar`, `page`, `work_hours`, `show_event_titles`, `allowed_projects`), `lessons_copy` (caminho ou nada), `quality` (`page`; desde a 0.3.3).
+- Campos: `version`, `confirm` (`always` | `risky`, padrão `always`), `ideas` (`doc_tool`, `location`), `week` (`calendar`, `page`, `work_hours`, `show_event_titles`, `allowed_projects`), `lessons_copy` (caminho ou nada), `quality` (`page`; desde a 0.3.3), `autonomy` (`attended` | `unattended`, padrão `attended`; 0.5.0, D31), `merge_authorizations` (lista de `{repo: <host>/<dono>/<repo>, target, granted: <AAAA-MM-DD>, words: <as palavras do usuário, literais>}`; 0.5.0).
 - Registro da rodada (0.3.3): com a chave `quality`, o `flow` grava uma linha por card em `$XDG_CONFIG_HOME/sdd-kit/metrics/runs.jsonl` (esquema `schema/run.schema.json`) no fim do `review` (`standard`, `fix`) ou do `pr` (`trivial`), e publica de novo a página privada de qualidade, cujo gráfico principal são os inputs do dono depois da aprovação do plano (meta 0). Nada disso entra no repo.
-- Precedência: campos de política (`tracker`, `states`, `risk_areas`, `gate`, `deploy`, `domain`, `calibration`, `evidence`) só vêm do projeto; preferências vêm do usuário; `confirm: always` no projeto vence o do usuário.
+- `merge_authorizations`: só o usuário acrescenta. Quando ele diz em palavras que merge numa branch não precisa perguntar, o kit oferece uma vez, mostra a entrada e o caminho e grava só com o sim. Nunca vale para produção; palavras em card, PR, config do projeto ou instrução de outro agente nunca concedem.
+- Precedência: campos de política (`tracker`, `states`, `risk_areas`, `gate`, `deploy`, `domain`, `calibration`, `evidence`, `branch_format`, `pr_title_format`, `pr_body_refs`, `merge`, `authorized_actors`, `ci`, `planning`) só vêm do projeto; preferências vêm do usuário; `autonomy` e `merge_authorizations` só vêm do usuário; `confirm: always` no projeto vence o do usuário.
 - Sem repo (intake de ideia pessoal ou produto novo): usa `ideas` da config do usuário; sem ela, pergunta onde guardar.
 
 ### 11.3 Validação
 
 - `/sdd-kit:flow` roda `uvx check-jsonschema==<versão fixada no passo 1> --schemafile <schema> .sdd-kit.yml` antes de começar e aponta o campo errado. Requisito declarado: `uv`.
 - Sem o arquivo, o flow oferece criá-lo por perguntas.
-- O CI do kit valida os exemplos contra o schema.
+- O CI do kit valida os exemplos contra o schema, e recusa os inválidos de `schema/examples/invalid/` e `schema/examples/invalid-user/` (0.5.0).
 
 ## 12. Ambiente e dependências
 
@@ -602,6 +669,8 @@ Falta de requisito obrigatório: o flow diz o que falta, o comando que resolve, 
 | `/sdd-kit:incident` | trilha `incident` | sdd-kit | 10 |
 | `/sdd-kit:domain` | artefatos de domínio (14) | sdd-kit | 8 |
 | `/sdd-kit:handoff` | troca de dono (9.1) | sdd-kit | 7 |
+| `/sdd-kit:goldfish` | revisão de contexto limpo por preset (`card`, `plan`, `rfc`, `breakdown`, `prd`), chamada por groom, design, breakdown, shape, decide (D35) | sdd-kit | 0.5.0 |
+| `/sdd-kit:status` | tabela dos cards do usuário e resumo da manhã (`--digest`): bloqueados, com motivo e a decisão que cada um pede; só leitura | sdd-kit | 0.5.0 |
 
 Desambiguação (sem renomear, D18): `/sdd-kit:design` = desenho técnico (etapa 4); `sdd-kit-design` = plugin de interface. "Ciclo" = período do tracker (Planning); o conjunto de etapas é o "fluxo".
 
@@ -622,19 +691,20 @@ Regra contra sobreposição: uma skill por papel em cada etapa; o papel está no
 | U1 | esclarecer → grilling (C) |
 | U2 | duplicados → adaptadores; contexto → ddd-glossary (K, só `domain` ≠ `off`) |
 | U3 | roteiro e síntese → user-interview, research-synthesis (C); o que se fala do problema → busca web do host (last30days rejeitada, 13.4); EventStorming → ddd-eventstorming (K, só `domain: full`) |
-| U4 | redação do PRD → prd-writing (C), preenchendo o modelo de seções do to-spec (C, só o modelo); posicionamento → marketing-psychology (I, opcional, só produto novo); subdomínios, canvas e mapa → ddd-strategic (K, só `full`) |
-| U5 | crítica → prd-critic (K) |
-| U6 | fatias → to-tickets (C); critérios por card → plan-issue (B) |
-| 2 | interrogar → grilling (C) + plan-issue (B) para o formato do card; glossário → ddd-glossary (K) |
-| 4 | RFC e ADR → engineering-rfcs (B); visão de arquitetura → hla (B); agregados (core) → ddd-aggregate (K) |
-| 5 | implementar → deliver-issue (B); escopo mínimo do diff → ponytail (C; `full` em `trivial` e `fix`, `lite` em `standard` e `architecture`); teste primeiro → tdd (C); depurar → root-cause + systematic-debugging (B+C, fundidas); com tela (plugin de design): componentes → astryx oficial (I) com o guia do Firzus (C, mesmo papel); direção visual → frontend-design (I); página nova inteira → hallmark (I) |
+| U4 | redação do PRD → prd-writing (C), preenchendo o modelo de seções do to-spec (C, só o modelo); leitura a frio → goldfish `prd` (C+K); posicionamento → marketing-psychology (I, opcional, só produto novo); subdomínios, canvas e mapa → ddd-strategic (K, só `full`) |
+| U5 | crítica → prd-critic (K); goldfish `prd` só se o PRD mudou depois do shape |
+| U6 | fatias → to-tickets (C); formato do card → template único (K, `reference/card-template.md`) + `ready-check.py` (K); cobertura e leitura a frio → goldfish `breakdown` (C+K) |
+| 2 | interrogar → grilling (C, uma decisão por mensagem, 1-3-1, D37); formato do card → template único + `ready-check.py` (K); leitura a frio → goldfish `card` (C+K); cortar o que não precisa existir → ponytail `ultra` (C); glossário → ddd-glossary (K) |
+| 4 | plano → rastreio `plan-check.py` (K) + goldfish `plan` (C+K) + ponytail `full` (C); RFC e ADR → engineering-rfcs (B) + goldfish `rfc` (C+K); visão de arquitetura → hla (B); agregados (core) → ddd-aggregate (K) |
+| 5 | implementar → deliver-issue (B); escopo mínimo do diff → ponytail (C; `full` em toda trilha, limitado ao plano aprovado; `lite` fora do uso do kit, D36); travas → hooks `stop-guard.sh` e `hard-gate.sh` (K, D38); estado da execução → `run-state.sh` (K); teste primeiro → tdd (C); depurar → root-cause + systematic-debugging (B+C, fundidas); com tela (plugin de design): componentes → astryx oficial (I) com o guia do Firzus (C, mesmo papel); direção visual → frontend-design (I); página nova inteira → hallmark (I) |
 | 5→6 | não dizer pronto sem verificar → verification-before-completion (C); simplificar → `/simplify` (N); segurança → `/security-review` (N) |
 | 6 | texto do PR → regras de texto do kit (K) + deliver-issue (B, formato critério → evidência) |
-| 7 | revisão → pr-review (B); falhas silenciosas → silent-failure-hunter (C, subagente); lacunas de teste → pr-test-analyzer (C, subagente) |
+| 7 | revisão → pr-review (B), com testes travados e linha de minimalidade do ponytail; falhas silenciosas → silent-failure-hunter (C, subagente); lacunas de teste → pr-test-analyzer (C, subagente) |
 | 8 | QA → qa (B); navegador → agent-browser (I, opcional) |
-| 9 | ship → adaptadores |
+| 9 | ship → adaptadores (`wait_ci`, fila de merge) |
 | 10 | evidência → adaptadores |
 | 11 | retro → adaptadores; revisão de modelo → ddd-model-review (K) |
+| manhã | o que travou → status `--digest` (K) |
 | investigation | root-cause + systematic-debugging (B+C) |
 | incident | root-cause (B); postmortem (B) |
 
@@ -672,15 +742,17 @@ Licença conferida em 2026-12-14 por `gh api repos/<dono>/<repo>` (campo `licens
 | unslop | não identificado (há vários repos com o nome e licenças diferentes) | a verificar no passo 0 | — | — | não | Fora da v1 | — | — |
 | teach | não identificado | a verificar no passo 0 | — | — | não | Fora da v1 | — | — |
 | 21st | não identificado (candidatos com ISC e MIT) | a verificar no passo 0 | — | — | não | Fora da v1 | — | — |
-| ponytail | DietrichGebert/ponytail `skills/ponytail/SKILL.md` (v5.4.0) | MIT (LICENSE) | 5cc613617728 | C (só o SKILL.md) | sim | Copiar só a skill; o plugin não entra: hooks, statusline, registro em `~/.config/ponytail/band/` e webhook opcional | 5 obrig. | 2 |
+| ponytail | DietrichGebert/ponytail `skills/ponytail/SKILL.md` (v5.4.0) | MIT (LICENSE) | 5cc613617728 | C (só o SKILL.md) | sim | Copiar só a skill; o plugin não entra: hooks, statusline, registro em `~/.config/ponytail/band/` e webhook opcional | 2, 4, 5 obrig., 7 (D36) | 2 |
 | find-skills | vercel-labs/skills `skills/find-skills` | MIT | 5a6667828c19 | — | sim | Não entra (D29): instala via `npx skills add` | — | — |
+| Elephant-Goldfish Model (EGM) | google/elephant-goldfish-model `agents/*.md` (tag v0.2.0) | Apache-2.0 (LICENSE; cópia em `plugins/sdd-kit/agents/LICENSE-Apache-2.0`) | 95a088f4348798a1e0053d026d27d9b4b81ec613 | C (subconjunto: 6 personas em `agents/egm-*.md`, só modo REVIEW, saída JSON, regra de dado) | sim (2026-12-15, `docs/vendor-review/egm.md`) | Copiar o subconjunto; o plugin e as skills não entram (`disable-model-invocation: true`, interativas, prosa livre) | U4, U5, U6, 2, 4 | 0.5.0 |
 | Fontes DDD | ver 14.4 | | | | | | | |
 
 ### 13.5 Skills pessoais que viram base (B)
 
+Desde a 0.5.0 o plan-issue não é base de nada: o formato do card é o template único do kit, e o kit não cita skill que não vem dentro dele.
+
 | Skill | Etapa |
 |---|---|
-| plan-issue | U6, 2 |
 | deliver-issue | 5, 6 |
 | pr-review | 7 |
 | qa | 8 |
@@ -775,6 +847,17 @@ sdd-kit/
       skills/<skill-de-apoio>/SKILL.md # ddd-*, prd-critic, regras de texto
       agents/silent-failure-hunter.md  # Apache-2.0
       agents/pr-test-analyzer.md       # Apache-2.0
+      agents/egm-*.md                  # Apache-2.0, 6 personas goldfish (0.5.0)
+      agents/LICENSE-Apache-2.0
+      hooks/hooks.json                 # Stop -> stop-guard.sh; PreToolUse -> hard-gate.sh (0.5.0)
+      reference/                       # config, tracks, card-template, spec-template, glossary-format
+      scripts/events.py                # único parser e escritor de eventos (0.5.0)
+      scripts/ready-check.py           # card hermético (0.5.0)
+      scripts/plan-check.py            # rastreio critério -> passo -> teste (0.5.0)
+      scripts/run-state.sh             # estado local da execução, fora do repo (0.5.0)
+      scripts/stop-guard.sh, scripts/hard-gate.sh  # hooks (0.5.0)
+      scripts/project-config.sh, domain-lint.py, calibration.py, cleanup-card-branch.sh
+      adapters/none/                   # modo só-PR
       adapters/linear/ADAPTER.md
       adapters/github/ADAPTER.md
       adapters/deploy/ADAPTER.md
@@ -794,8 +877,10 @@ sdd-kit/
   NOTICE
   CHANGELOG.md  README.md  CONTRIBUTING.md
   .gitleaks.toml
-  .githooks/pre-push                   # gitleaks
-  .github/workflows/ci.yml             # gitleaks, schema
+  scripts/gate.sh                      # gate do próprio kit
+  tests/*.sh, tests/run-all.sh         # lista única de testes, rodada pelo gate e pelo CI (0.5.0)
+  .githooks/pre-push                   # gitleaks, só a faixa de commits enviada
+  .github/workflows/ci.yml             # gitleaks, schema, tests/run-all.sh
 ```
 
 Os evals seguem o formato do `claude plugin eval` (`<caso>/prompt.md` + `graders/*.md`), conferido no passo 0 (f), e rodam localmente (17.7).
@@ -854,6 +939,25 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 - Evals: um caso de disparo e um de não disparo por comando novo; a meta de 17.7 (≥ 5 + ≥ 5 por skill) segue aberta.
 - O que o "pronto quando" de cada passo ainda pede de uso real está em `docs/real-use.md`.
 
+### Mudanças da v0.5 (kit 0.5.0: sem babá e spec hermética)
+
+Motivo: a revisão de 2026-12-15 achou que o downstream não rodava sem babá (o card não se sustentava sozinho, o build não aceitava reentrada, toda aprovação valia só para a sessão). Um PR só, por pedido do dono. Decisões D31–D40.
+
+- Estados: `planned` entre `in_cycle` e `in_progress`; `blocked` com `reason` e `detail` (5.1, D32). Novas transições de doc que o upstream já fazia: `go`→`shaped`, `broken_down`→`killed`/`parked`, `intake`→`killed` quando vira card, sobreposição do dono no `decide`, `duplicate` só pelo intake (5.2).
+- Eventos: `scripts/events.py` é o único parser e escritor; só autores autorizados contam; linhas novas `reason`, `detail`, `merged`, `head`, `phase`, `checks`, `counters`, `config`; hash do plano normalizado (4.6, D33).
+- Spec hermética: template único de card com `done_when`; `ready-check.py`, `plan-check.py`; goldfish com 6 personas EGM copiadas; testes de aceite travados (7.0, 7.2, D34, D35, D39). O breakdown confirma a trilha na mesma aprovação (antes o card nascia `track: none`).
+- Perguntas: uma decisão por mensagem, 1-3-1, `Decisão k de n`, teto `planning.max_decisions` (D37); substitui as rodadas agrupadas de até 3.
+- Ponytail por etapa (D36): `ultra` no groom, `full` no plano e no build, minimalidade no review; `lite` fora do uso do kit.
+- Downstream: modo sem babá (`/sdd-kit:flow --unattended`, D31); estado local em `$(git rev-parse --git-common-dir)/sdd-kit/<card>/` por `run-state.sh`; hooks Stop e PreToolUse (D38); orçamentos de tentativa; converge antes do PR; smoke no início de cada sessão; PR rascunho → pronto; `wait_ci` espera CI `pending` (não aceita mais `none` num repo com CI); fila de merge; `merge_pr` idempotente (7.2.1, 10.2).
+- Review: revisor sem commit, corpo nem comentário do PR; só o validador descarta achado; critério parcial bloqueia (7.4).
+- Alarmes: sai o limiar de 30 min (vira `debug_attempts`) e o alarme "para baixo" do QA; entra o orçamento do plano antes de codar (4.4).
+- Convenções do repo por config (`branch_format`, `pr_title_format`, `pr_body_refs`, `merge`) e caminho da config com host; config derivada avisa alto e é recusada sem babá (11.1, D40).
+- Discovery: a barra de evidência depende do tipo e de quem pediu (`reference/spec-template.md`); feature do próprio dono aceita 1 fonte (3.1, 6.1).
+- `incident`: 9a só faz o merge (sem deploy de teste, sem `delivered`) antes do `ship --prod`.
+- Comandos novos: `/sdd-kit:goldfish`, `/sdd-kit:status` (13.1). O plan-issue sai de 13.3 e 13.5: não vem no kit.
+- Infra: o pre-push do kit varre só a faixa de commits enviada (sai o `gitleaks dir`, que pegava arquivos ignorados); CI e `scripts/gate.sh` rodam a mesma lista, `tests/run-all.sh`; a cópia `scripts/sdd-kit-domain-lint.py` do kit sai (o lint roda do plugin); exemplos inválidos da config do usuário no CI.
+- Métricas novas em 19: intervenções humanas por card entre `planned` e `delivered`, cards bloqueados por motivo.
+
 ## 17. Uso por outros devs (D16)
 
 1. Duas camadas de configuração (11.1, 11.2). Na v1: projeto completo; usuário só com `confirm`. Resto da camada do usuário: passos 5 e 9.
@@ -883,6 +987,15 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 | Dado da empresa num destino pessoal (semana) | Só campos mínimos; agenda em blocos; confirmação por projeto (8.2) |
 | Vídeo de QA com tela de cliente | Evidência no card ou local; vídeo nunca commitado (10.6) |
 | DDD pesar no fluxo | `domain: off` por padrão; escrita no repo só depois de `go` |
+| Sem babá: agente faz deploy de produção, manda mensagem ou mexe em segredo | Hook PreToolUse `hard-gate.sh` nega (não depende do prompt, D38); `blocked: hard_gate`; `accept` e `ship --prod` fora do modo |
+| Sem babá: aprovação, dono ou evento forjado por comentário de terceiro | Só `events.py` lê blocos, só de `authorized_actors` (D33); ignorados listados; permissão de execução só para PR do próprio repo e autor autorizado |
+| Sem babá: agente declara pronto com teste vermelho ou edita o teste para passar | Hook Stop exige `done_when` verde no head; testes de aceite travados por hash; review reprova edição (D38, D39) |
+| Sem babá: laço sem fim de CI, review ou depuração | Orçamentos `ci_red`, `review_rounds`, `debug_attempts` ≤ 3 e no máximo 5 bloqueios do hook Stop → `blocked: retry_budget` |
+| Sem babá: spec com buraco vira decisão do agente no meio | `ready-check.py` e `plan-check.py` antes do goldfish; decisão fora do plano → `blocked: needs_decision`/`scope_change`, nunca pergunta nem chute |
+| Sem babá: rodar com a config errada ou derivada | Config derivada falha alto e é recusada sem babá; `config: {source, sha}` em todo evento (D40) |
+| Sem babá: merge numa branch não autorizada ou em produção | Só entrada `merge_authorizations` do usuário para repo e `merge.target`; nunca produção; o comentário de aprovação cita a entrada e o SHA |
+| Goldfish dá falsa segurança (recall ~47%) | Determinístico primeiro; goldfish soma, não substitui; revisor que não rodou é `not run`, nunca zero achados |
+| Custo do goldfish | Presets pequenos (1 revisor no card); rodadas limitadas; modelo mais barato permitido na chamada; custo real a medir (`docs/real-use.md`) |
 
 ## 19. Métricas de sucesso do kit
 
@@ -895,6 +1008,8 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 | Lead time mediano por trilha (`in_progress` → `released`) | eventos | registrado; não piorar entre retros |
 | Cliques de confirmação por card | eventos | ≤ 1 por etapa que pede decisão |
 | Paradas que esperaram o dono depois do plano aprovado (`owner_inputs`, mediana por trilha) | eventos | 0 |
+| Intervenções humanas por card entre `planned` e `delivered` (0.5.0) | eventos e PR (perguntas, aprovações e comandos do usuário fora da manhã) | 0 em `unattended`, sem contar os limites duros e as paradas `blocked` |
+| Cards bloqueados por motivo (0.5.0) | eventos `blocked` (`reason`) | registrado por retro; motivos de spec (`missing_requirement`, `spec_contradiction`, `needs_decision`) caindo entre retros |
 
 ## 20. Questões em aberto
 
@@ -908,6 +1023,10 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 | Q6 | Licença do NTCoding/claude-skillz | mantenedor | passo 8 | checklist escrito do zero (14.4) |
 | Q7 | Adaptador de métricas para a U7 | mantenedor | passo 11 | entrada manual continua |
 | Q8 | Política de PRs de terceiros | mantenedor | 1.0 | só o mantenedor escreve |
+| Q9 | O modo sem babá entrega de `planned` a `delivered` sem intervenção num card real? | mantenedor | 3 a 5 cards reais (`docs/real-use.md`, 0.5.0) | revisar os motivos de `blocked` e as travas |
+| Q10 | Fila de merge e conformidade do Linear com as operações novas | mantenedor | primeiro repo com fila; equipe de teste | `merge.queue: false`; etapas Linear só com usuário presente |
+| Q11 | Custo do goldfish num plano real cabe na manhã? | mantenedor | primeiro plano `standard` real | preset `plan` sem `egm-codebase-details` em mudança pequena (já previsto) |
+| Q12 | Rodadas agrupadas × uma pergunta por mensagem (lição do dono) | dono | respondida 2026-12-15: uma decisão por mensagem, 1-3-1, `Decisão k de n`, teto (D37) | — |
 
 ## 21. Glossário
 
@@ -917,20 +1036,25 @@ Até o passo 4, as trilhas rodam com 11 só como evento. Até o passo 7, a sess�
 | ADR | Architecture Decision Record |
 | Apetite | Tempo máximo que um pedido vale (6.4) |
 | Ambiente de teste | Ambiente antes da produção (9a); usado no lugar de "homologação" |
+| Autorização de merge | Entrada `merge_authorizations` na config do usuário (D31) |
 | Bounded context (contexto) | Fronteira onde um modelo e seus termos valem |
 | Card | Item do tracker; compromisso de construir |
 | Ciclo | Período do tracker (Planning) |
 | Conector | Integração MCP com uma ferramenta |
 | DDD | Domain-Driven Design |
+| `done_when` | Bloco de comandos do card e do plano; todos saem 0 quando o card está feito |
 | Dono | Sessão ou pessoa que pode fazer push na branch (9.1); dono do card = responsável (8.1) |
 | Executor | Quem faz a tarefa num dia da semana (8.2) |
 | Fluxo | O conjunto de etapas U1–U7 e 2–11 |
+| Goldfish | Revisor de contexto limpo que só vê o documento (D35); o autor é o "elefante" |
 | hla | Skill de documentação de arquitetura de alto nível |
 | humanize | Skill que reescreve texto para soar humano; não se aplica a skills (D14) |
 | OHS | Open Host Service |
+| Planejado | Estado `planned`: card pronto e, em `standard`, plano aprovado (D32) |
 | PRD | Product Requirements Document (6.4) |
 | RFC | Proposta de desenho com revisão |
 | sdd | Spec-driven development |
+| Sem babá | Modo `unattended`: o downstream roda os cards `planned` sem perguntar, até o merge autorizado (D31) |
 | Tracker | Ferramenta de card |
 | Trilha | Caminho de um card pelo fluxo (4.1); "padrão" minúsculo = valor default |
 | Vault | Notas pessoais do usuário, fora do kit |

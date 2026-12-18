@@ -1,0 +1,6 @@
+# authorized_actors must be a list of logins.
+version: 1
+tracker: none
+code_host: github
+gate: ["make test"]
+authorized_actors: "someone"

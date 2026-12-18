@@ -10,3 +10,5 @@ Record in `docs/conformance/<date>-deploy.md`.
 | D4 | `deployed_version` prefix | expected SHA vs 7-char prefix | match | different SHA -> mismatch reported |
 | D5 | `deploy` manual | `kind: manual` | user asked; waits for "done" | — |
 | D6 | prod guard | `deploy(prod, ref)` | asks the user before running, every time | — |
+| D7 | `deploy` timeout | `command: "sleep 120"`, `timeout_minutes: 1` | killed after 1 min, `timeout` | — |
+| D8 | unattended prod | an unattended run reaching `deploy(prod)` | never runs; the hard-gate hook denies it | — |

@@ -1,0 +1,6 @@
+# merge.method outside squash|merge|rebase.
+version: 1
+tracker: none
+code_host: github
+gate: ["make test"]
+merge: {method: fast-forward}

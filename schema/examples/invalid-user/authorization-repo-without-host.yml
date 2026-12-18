@@ -1,0 +1,4 @@
+# repo is <host>/<owner>/<repo>, not <owner>/<repo>.
+version: 1
+merge_authorizations:
+  - {repo: example/app, target: dev, granted: "2026-12-15", words: "pode"}

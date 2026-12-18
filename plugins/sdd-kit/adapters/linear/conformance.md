@@ -16,3 +16,8 @@ Run by the maintainer before each minor version, in a test team the maintainer o
 | L10 | `link` / `list_links` | L1 relates L9; list L1 | Link[] has `parent`/child and `relates` | — |
 | L11 | `store_evidence` | L1, a 1 KB text file | url in the card's Resources | expired signed URL -> retry prepare once |
 | L12 | `set_state` terminal | L1, L9 -> `canceled` | tool_state = `states.canceled` | — |
+| L13 | event round-trip | `comment` L1 with an `events.py render` block, `list_comments`, `events.py parse --authorized <whoami>` | state parsed; record whether Linear kept the HTML marker and `·` verbatim | marker stripped -> record it; the adapter needs a fix before release |
+| L14 | plan hash round-trip | a plan block comment; `events.py plan-hash` on the posted text and on the text read back | equal hashes | — |
+| L15 | `whoami` / `actor_permission` | viewer; a guest of the team | `linear:<id>`; `write` or `admin`; `read` | — |
+| L16 | `ensure_label` | `blocked` absent, attended | asks, then `created`; again -> `exists` | unattended -> `capability_missing`, nothing created |
+| L17 | `set_state` planned | L1, `planned`, no `planned` key | tool_state = `states.in_cycle` if mapped, else `states.ready` | — |

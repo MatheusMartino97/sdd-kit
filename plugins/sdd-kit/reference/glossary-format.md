@@ -1,7 +1,7 @@
 <!--
 SPDX-License-Identifier: MIT
 Copyright (c) 2026 Matt Pocock
-Modified from https://github.com/mattpocock/skills/blob/dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md (with the glossary rules of skills/engineering/domain-modeling/SKILL.md at the same SHA): only the term format and the glossary rules kept; file locations mapped to <domain_path>/contexts/<context>/glossary.md and context-map.yaml (design 14.1); ADR guidance, session behaviour and GLOSSARY-MAP.md removed; status field added
+Modified from https://github.com/mattpocock/skills/blob/dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md (with the glossary rules of skills/engineering/domain-modeling/SKILL.md at the same SHA): only the term format and the glossary rules kept; file locations mapped to <domain_path>/contexts/<context>/glossary.md and context-map.yaml (design 14.1); ADR guidance, session behaviour and GLOSSARY-MAP.md removed; status field added; terms settled upstream (groom, design, breakdown) in the card's Termos field and written by build without asking
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -58,4 +58,4 @@ sdd-kit addition: every term carries a status line, `_Status_: active` or `_Stat
 - **Group terms under subheadings** when natural clusters emerge. If all terms belong to a single cohesive area, a flat list is fine.
 - **A glossary and nothing else.** The file is totally devoid of implementation details: never a spec, a scratch pad or a record of implementation decisions.
 - **Create lazily.** Create the file when the first term of the context is resolved, not before.
-- **Write when resolved.** Add or change a term as soon as it is settled, in the PR of the card that introduces it; do not batch.
+- **Settle upstream, write in the card's PR.** A new or changed term is settled before build: at groom, design or breakdown, as a decision when the code and docs cannot answer it, and written into the card's `## Termos` with its definition (`reference/card-template.md`). Build copies it into the glossary in the PR of that card without asking; do not batch across cards. A term build meets that no card settled is a stop (`blocked: missing_requirement` unattended), never a question mid-build.

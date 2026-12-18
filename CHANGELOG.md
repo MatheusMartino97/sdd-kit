@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Unattended mode: user config `autonomy: unattended` + `merge_authorizations` (per repo and target, never production); `/sdd-kit:flow --unattended` runs `planned` cards from build to merge. Kit state `planned`; `blocked` with reason codes. Hooks: Stop (`stop-guard.sh`, done_when green on the head) and PreToolUse (`hard-gate.sh`, production, messages, secrets, accept). Run state in the git common dir (`run-state.sh`); retry budgets.
+- Hermetic specs: one card template with a `done_when` block, `ready-check.py`, `plan-check.py`, locked acceptance tests. Goldfish review (`/sdd-kit:goldfish`) with six personas copied from the Elephant-Goldfish Model v0.2.0 (Apache-2.0). Planning questions one decision per message (1-3-1, `Decisão k de n`, `planning.max_decisions`). Ponytail `ultra` at groom, `full` at plan and build.
+- Events parsed and rendered only by `events.py`, counted only from authorized actors. New adapter operations (`find_pr_by_branch`, `set_pr_draft`, `wait_ci`, `enqueue_merge`, `whoami`, `actor_permission`, ...). `/sdd-kit:status` with a morning digest.
+- Project config: `branch_format`, `pr_title_format`, `pr_body_refs`, `merge`, `authorized_actors`, `ci`, `planning`. User-side path now `projects/<host>/<owner>/<repo>.yml` (the 0.3.x path still loads); a derived config is loud and refused in unattended runs.
+- Review: a kept blocker is no longer escalated by itself. The card owner fixes it within the `review_rounds` budget; only findings that change scope, a public contract or stored data, or touch security or a risk area go to the user (0.4.0 escalated every blocker the validator marked). Escalations still go into the PR body's `Autonomia` stop list and the full review's `owner_inputs`.
+- Repo: pre-push scans only the pushed commits; CI and `scripts/gate.sh` run `tests/run-all.sh`.
+
 ## 0.4.0
 
 - Short plan (`standard`) gains four sections, inside the hashed text: fact audit (`file:line` for every "always / never / only / the last call / when it runs" claim), a results table per write or trigger (result, counts as done, typed marker, other readers), principles (defaults in `reference/default-principles.md`, exceptions only) and an autonomy contract. Design refuses a plan without them.

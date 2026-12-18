@@ -1,0 +1,4 @@
+# A merge authorization keeps the user's words.
+version: 1
+merge_authorizations:
+  - {repo: github.com/example/app, target: dev, granted: "2026-12-15"}

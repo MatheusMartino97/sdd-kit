@@ -24,13 +24,14 @@ Pergunta: por que o hook de pre-push recusou um push cujos commits não tinham n
 - Resposta: a varredura de pasta é redundante com a de commits e pega arquivos que nunca saem da máquina.
 - Recomendação: tirar a linha `gitleaks dir`, ou trocá-la por uma varredura só dos arquivos rastreados. Toca `.githooks/**`, área de risco: card `standard`.
 - Fechamento proposto: reclassificar para `standard` (fica para quando o dono abrir o card).
+- Corrigido na 0.5.0: a linha `gitleaks dir` saiu do `.githooks/pre-push`; o hook varre só a faixa de commits enviada.
 
 ## Intake em seco (passo 5, pedidos reais)
 
 | Pedido | Origem | Tipo (U2) | Duplicado? | Caminho |
 |---|---|---|---|---|
-| O hook de pre-push bloqueia push por arquivos ignorados | achado no passo 2 | bug | não | card `captured`; reprodução vira critério; mínimo `standard` (área de risco) |
-| O CI não roda os testes do gate (`tests/*.sh`) | review do PR #4 | melhoria | não | card `captured`; mínimo `standard` (`.github/**`) |
+| O hook de pre-push bloqueia push por arquivos ignorados | achado no passo 2 | bug | não | card `captured`; reprodução vira critério; mínimo `standard` (área de risco). Corrigido na 0.5.0 |
+| O CI não roda os testes do gate (`tests/*.sh`) | review do PR #4 | melhoria | não | card `captured`; mínimo `standard` (`.github/**`). Corrigido na 0.5.0: CI e gate rodam `tests/run-all.sh` |
 | Adaptador GitHub na nuvem só pela REST | teste 0b | melhoria | não | feito neste PR (modo só REST); a conformidade REST fica para uma sessão na nuvem |
 
 Em modo só-PR, os dois primeiros virariam PRs rascunho. Ficaram sem PR nesta rodada, por pedido do dono.
@@ -69,3 +70,22 @@ Rodados pelo dono no `main` da 0.3.0, com `claude plugin eval <plugin> --ablatio
 Por que `week-fires` falhou: o sandbox do eval carrega só o plugin testado. O `sdd-kit-design` declara dependência de `sdd-kit`, então o Claude Code o desliga ao iniciar (`plugin_errors`: `dependency-unsatisfied`, "Dependency \"sdd-kit\" is not installed"). Não havia skill `week` na lista, e o modelo foi procurar arquivos. O caso e a descrição estão certos. Para conferir, rodei o mesmo eval com a dependência tirada só na cópia local do manifesto, sem commit: `week-fires` 3 de 3 e `week-ignores` 3 de 3 com a descrição atual.
 
 Consequência: enquanto `claude plugin eval` não carregar dependências, o eval do `sdd-kit-design` só mede o disparo com a dependência tirada localmente, como acima. A dependência fica, porque é o que instala o kit junto com o plugin de design.
+
+## 0.5.0: sem babá e spec hermética
+
+Construída num PR só (2026-12-15), por pedido do dono, a partir da revisão do mesmo dia (`docs/design.md`, "Mudanças da v0.5"). Nenhum card real rodou ainda com o kit: o que segue separa o que existe, o que só os testes provam e o que precisa de uso real.
+
+| O quê | Construído | Provado só por teste | Pendente de uso real | O que prova |
+|---|---|---|---|---|
+| Card hermético | template único (`reference/card-template.md`), `ready-check.py`, groom, to-tickets e breakdown escrevendo nele | `tests/ready-check.sh` (bom, ruim, ordem, `done_when` vazio, `trivial`) | um breakdown real com todos os cards passando de primeira, ou com o motivo de cada falha | um doc `go` virando cards `ready`/`planned` sem pergunta do downstream depois |
+| Plano rastreável | `plan-check.py`, plano com testes de aceite travados, aprovação em lote | `tests/plan-check.sh` (bom, teste travado, ruim, longo) | ≥ 1 plano `standard` real aprovado de manhã | build do mesmo card sem voltar ao design |
+| Goldfish | 6 personas EGM, skill `goldfish` com 5 presets | só estrutura (`tests/kit-structure.sh`); nenhuma rodada | custo e tempo do preset `plan` num plano real (estimativa da revisão: ~100–150 mil tokens, 1–2 min); quantos achados o autor aceita | uma linha de custo e tempo nesta tabela |
+| Eventos e atores | `events.py` (`parse`, `render`, `state`, `plan-hash`), `authorized_actors` | `tests/events.sh` (autor não autorizado ignorado, bloco malformado, hash normalizado) | leitura de comentários reais re-renderizados pelo Linear e pelo GitHub | o `plan-approved` de um card Linear casa o hash depois da re-renderização |
+| Modo sem babá | `flow --unattended`, `run-state.sh`, motivos de `blocked`, orçamentos, `status --digest` | `tests/stop-guard.sh`, `tests/hard-gate.sh`, `tests/project-config.sh` | a primeira execução sem babá num card real, de `planned` a `delivered`; depois 3 a 5 cards | intervenções humanas por card entre `planned` e `delivered` (meta 0, `docs/design.md` 19) e motivos dos `blocked` |
+| Hooks | Stop (`stop-guard.sh`), PreToolUse (`hard-gate.sh`) | testes dos dois scripts com JSON de hook simulado | os hooks carregados pelo Claude Code numa sessão real (plugin instalado) | o Stop segurando uma sessão com `done_when` vermelho; o PreToolUse negando o deploy de produção |
+| Merge | `wait_ci`, `set_pr_draft`, `merge_pr` idempotente, `enqueue_merge`, `merge_authorizations` | conformidade escrita, não rodada | fila de merge num repo que usa fila; `merge_authorizations` lida de uma sessão na nuvem | um merge pela fila com o comentário de aprovação citando a entrada e o SHA |
+| Convenções do repo | `branch_format`, `pr_title_format`, `pr_body_refs`, `merge` | schema e exemplos inválidos no CI | um repo com CI que confere branch e título | o primeiro PR do kit passando nesse CI sem ajuste à mão |
+| Adaptadores | operações novas no CONTRACT, Linear, GitHub (REST), Notion, `none` | — | conformidade do Linear com as operações novas (`whoami`, `actor_permission`, `ensure_label`), numa equipe de teste | relatório de conformidade anexado |
+| Config com host | `projects/<host>/<dono>/<repo>.yml`, `--repo-key`, migração do caminho 0.3.x, falha alta sem babá | `tests/project-config.sh` | migração de uma config 0.3.x real | o aviso de migração e o `mv` sugerido funcionando |
+| Evals | um par de disparo e não disparo para `goldfish` e `status` | — | ≥ 5 + ≥ 5 em `build`, `pr`, `review`, `ship`, `accept` (17.7) | `claude plugin eval` com ≥ 90% por skill |
+

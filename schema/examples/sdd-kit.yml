@@ -17,5 +17,15 @@ risk_areas:
 gate: ["pnpm lint", "pnpm test"]
 has_ui: true
 deploy:
-  test: {kind: command, command: "./scripts/deploy-test.sh", health_url: "https://test.example.com/health", version_url: "https://test.example.com/version"}
+  test: {kind: command, command: "./scripts/deploy-test.sh", health_url: "https://test.example.com/health", version_url: "https://test.example.com/version", timeout_minutes: 20}
   prod: {kind: manual}
+# 0.5.0: repo conventions, merge, who may write kit events, CI wait, planning cap.
+branch_format: "{type}/{card}-{slug}"
+pr_title_format: "{type}({scope}): {summary} ({card})"
+pr_body_refs: "Fixes {card}"
+merge: {method: squash, queue: true, target: dev, production_branch: main}
+# Card comments live in Linear: its identities. PR authors and PR comments are code-host logins.
+authorized_actors: ["linear:00000000-example-dev", "linear:00000000-example-bot"]
+code_authors: ["example-dev", "example-bot"]
+ci: {wait_minutes: 45, poll_seconds: 60}
+planning: {max_decisions: 5}

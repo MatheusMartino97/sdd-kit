@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record one sdd-kit run in the runs file (flow, section 4b "Run record").
+"""Record one sdd-kit run in the runs file (flow, section 5b "Run record").
 
 Usage:
   run-record.py derive COMMENTS_JSON --track TRACK [--jsonl LOCAL_JSONL] [--ci-green-at ISO]
@@ -30,7 +30,7 @@ from calibration import events_from_comments, merge_jsonl, ts, ts_key  # noqa: E
 
 def keep_unknown_inputs(clean):
     """calibration counts a non-integer outcome value as 0; for owner_inputs 0 is the target, so a value
-    that is not a non-negative integer becomes null here and the agent counts the inputs (flow 4b step 2)."""
+    that is not a non-negative integer becomes null here and the agent counts the inputs (flow 5b step 2)."""
     def wrapped(o, where):
         if not (isinstance(o, dict) and "owner_inputs" in o):
             return clean(o, where)
