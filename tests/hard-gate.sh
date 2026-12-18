@@ -100,6 +100,14 @@ for c in "bash $rs verify ABC-2" "bash $rs block ABC-2 ci_timeout CI pending" "b
   "for f in a b; do echo \$f; done" "cat .git/sdd-kit/abc-2/progress.md"; do
   must_pass "$c"
 done
+# review-loop history goes only through run-state.sh: the wrappers pass the gate and work in the session
+line='{"rodada": 1, "origem": "revisor", "revisor": "A", "revisor_status": "ran", "id": null, "severidade": null, "estado": null, "sobre_correcao": null}'
+for c in "bash $rs loop-add ABC-2 review '$line'" "bash $rs loop-next ABC-2 review" "bash $rs loop-decide ABC-2 review --cap 3 --limpas 2"; do
+  must_pass "$c"
+done
+bash "$rs" loop-add ABC-2 review "$line" || fail "loop-add must run in an unattended session"
+[ "$(bash "$rs" loop-decide ABC-2 review --cap 3 --limpas 2)" = continua ] || fail "loop-decide must run in an unattended session"
+must_deny "echo x >> .git/sdd-kit/abc-2/review-loop/review.jsonl"   # a direct write stays denied
 bash "$rs" verify ABC-2 >/dev/null
 must_pass "bash $rs end ABC-2"   # done_when green: the card may end
 # Skill gate, any argument form
