@@ -19,10 +19,10 @@ Deterministic first. The caller has already run the script for the document (`re
 
 | Preset | Document | Reviewers (subagent type) | Reading list | Rounds |
 |---|---|---|---|---|
-| `card` | one card body (card template) | `sdd-kit:egm-comprehension` | `<plugin root>/reference/card-template.md`; files the card names | 1; 2 if a blocker was fixed |
-| `plan` | one standard plan + its card body | `sdd-kit:egm-implementation-readiness`, `sdd-kit:egm-codebase-details`, `sdd-kit:egm-zoom-out` | card body file; the read-only worktree at the `merge.target` head (default branch when unset) | 1; 2 if a blocker was fixed |
-| `rfc` | one RFC at a fixed SHA + the card | `sdd-kit:egm-zoom-out`, `sdd-kit:egm-comprehension`, `sdd-kit:egm-design-critic`, `sdd-kit:egm-implementation-readiness` (section 7 only) | card body; ADRs the RFC cites | until 2 consecutive clean rounds, max 3 |
-| `breakdown` | the proposed card list + its source (go PRD or approved RFC) | `sdd-kit:egm-structural` (coverage) once; `sdd-kit:egm-comprehension` once per card body (that card alone: preset `card`) | `<plugin root>/reference/card-template.md` | 1; 2 if a blocker was fixed |
+| `card` | one card body (card template) | `sdd-kit:egm-comprehension` | `<plugin root>/reference/card-template.md`; files the card names | `--limpas 1` |
+| `plan` | one standard plan + its card body | `sdd-kit:egm-implementation-readiness`, `sdd-kit:egm-codebase-details`, `sdd-kit:egm-zoom-out` | card body file; the read-only worktree at the `merge.target` head (default branch when unset) | `--limpas 1` |
+| `rfc` | one RFC at a fixed SHA + the card | `sdd-kit:egm-zoom-out`, `sdd-kit:egm-comprehension`, `sdd-kit:egm-design-critic`, `sdd-kit:egm-implementation-readiness` (section 7 only) | card body; ADRs the RFC cites | `--limpas 2` |
+| `breakdown` | the proposed card list + its source (go PRD or approved RFC) | `sdd-kit:egm-structural` (coverage) once; `sdd-kit:egm-comprehension` once per card body (that card alone: preset `card`) | `<plugin root>/reference/card-template.md` | `--limpas 1` |
 | `prd` | a shaped PRD (without `## Crítica` and `## Decisão`) | `sdd-kit:egm-comprehension`, `sdd-kit:egm-zoom-out` (does each P0 need to exist?) | none | 1 |
 
 Every reviewer also gets the repo rules file path (`AGENTS.md`/`CLAUDE.md`) when a repo exists. `plan` in a small change: run `egm-codebase-details` only when the plan touches >= 2 production files, async or concurrent code, a public API or a risk area; otherwise the other two.
@@ -70,7 +70,7 @@ The document passes (hermetic) when all hold:
 4. Every acceptance criterion maps to a plan step and a test (`plan`: `plan-check.py` green after the fixes; `card`: every criterion has a `prova:`).
 5. Every reviewer of the preset ran (none `not run`).
 
-Rounds: `card`, `plan`, `breakdown`: 1; a second only when a blocker was fixed, then report. `rfc`: until 2 consecutive clean rounds (judged before applying that round's fixes), max 3; at the cap, or when a new finding sits on a fix just applied and reverting it would resolve it (churn), stop and ask the user: accept as risk / continue / back to drafting. Never require zero findings: fresh reviewers keep sampling new minor ones.
+Rounds: decided by `review-loop.py decide` with `--cap 3` and the preset's `--limpas` (`prd`: 1 round, report only). Loop `goldfish-<preset>`; with a card, through `bash <plugin root>/scripts/run-state.sh loop-next|loop-add|loop-decide <card> goldfish-<preset>`; without one, a history file in the session's scratch folder and `python3 <plugin root>/scripts/review-loop.py decide <file> --cap 3 --limpas <n>`. Each round writes one line per finding (`id` = `<section>:<short key>`, `revisor` = the persona name) and one `id: null` line per reviewer that found nothing or was `not run`, then one routing line per finding (table of section 3: applied = `corrigido`, upheld contest or user-accepted risk = `resolvido`, `sobre_correcao: true` when a new finding sits on a fix just applied and reverting it would resolve it). A round is judged before that round's fixes. `convergiu` -> report; `continua` -> next round on the fixed document; `churn` or `teto` -> stop and ask the user: accept as risk / continue / back to drafting (unattended: `blocked: retry_budget`). Never require zero findings: fresh reviewers keep sampling new minor ones, and a `minor` never opens a round.
 
 ## 5. Report to the caller
 

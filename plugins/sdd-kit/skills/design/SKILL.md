@@ -76,7 +76,7 @@ Rules:
 ### 3. Check (deterministic first, then goldfish)
 
 1. Write the plan text to a scratch file; run `python3 <plugin root>/scripts/plan-check.py <card file> <plan file>`. Exit 1: fix each gap and rerun until exit 0.
-2. `sdd-kit:goldfish plan <plan file> <card id>` (implementation readiness, codebase details, zoom-out). Route its findings as that skill says; rerun `plan-check.py` after any fix. Questions for the user join the approval.
+2. `sdd-kit:goldfish plan <plan file> <card id>` (implementation readiness, codebase details, zoom-out); its rounds end by `review-loop.py decide` (loop `goldfish-plan`, `--limpas 1`). Route its findings as that skill says; rerun `plan-check.py` after any fix. Questions for the user join the approval.
 3. Alarms (before showing the plan):
    - More than 7 steps, or the work crosses more than one context (more than one bounded context when `domain` is on, more than one deployable or module boundary, or more than one session can hold): stop, propose `architecture` (tracks.md format); on the user's yes, continue in RFC mode in this same run; the `change: {from: standard, to: architecture, reason: size}` line goes in RFC mode's one event (posted at RFC start), never in a separate event.
    - A criterion with no step or test you can write (plan-check keeps failing on it after one rewrite, or the cause or option is unknown): propose `investigation` (`reason: unknown`).
@@ -123,7 +123,7 @@ Decisions the RFC needs from the user follow the planning questions rule (`sdd-k
 
 ### 3. Design review (independent, design 9.2)
 
-Run `sdd-kit:goldfish rfc <RFC file at a fixed SHA> <card id>`: zoom-out (with the false-compromise check), comprehension, design critic, and implementation readiness on section 7 (slices independently shippable, zero decisions left). Each reviewer gets only the card text, the RFC file, the repo rules file and the ADRs the RFC cites. Rounds until 2 consecutive clean rounds, max 3 (goldfish stop rule). Fix what is in scope; scope, contract, stored-data and security findings become decisions asked with `Aprovo o RFC?`; an unresolved blocker loops back to 2.
+Run `sdd-kit:goldfish rfc <RFC file at a fixed SHA> <card id>`: zoom-out (with the false-compromise check), comprehension, design critic, and implementation readiness on section 7 (slices independently shippable, zero decisions left). Each reviewer gets only the card text, the RFC file, the repo rules file and the ADRs the RFC cites. Rounds by `review-loop.py decide` (loop `goldfish-rfc`, `--limpas 2`, `--cap 3`; goldfish stop rule). Fix what is in scope; scope, contract, stored-data and security findings become decisions asked with `Aprovo o RFC?`; an unresolved blocker loops back to 2.
 
 ### 4. Decide and record
 
