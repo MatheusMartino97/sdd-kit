@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- One stop rule for every autonomous review loop (full and light review, the per-commit review and the security checks of build, QA, goldfish, the RFC review of design): `review-loop.py decide` over an append-only history of rounds prints `convergiu`, `churn`, `teto` or `continua`. Converges after 2 consecutive clean rounds (`--limpas 1` for the goldfish presets card, plan and breakdown), at most 3 extra rounds; a clean round is judged before the fixes, with every expected reviewer run; churn is a new blocker or major sitting on a fix of the previous round. `run-state.sh loop-add`, `loop-next` and `loop-decide` keep the history in the card's run directory (the only path the hard gate allows there) and archive it when a loop ends. A `minor` never opens a round.
+- Full review: a comprehension reader (`egm-comprehension`) paraphrases the PR text against the card, the one exception to the independence contract; a paraphrase that does not match is a `major`. Validated findings are routed by a fixed table in `## Act`, before the escalation step.
+- A proof that runs only after the review: a `## Testes de aceite` line with `após a review: <qa|ship|accept>` in place of `sha256:`. plan-check accepts it (and refuses the deferred test inside `done_when`); build locks it like `pendente`; review marks the criterion `prova pendente · <etapa>` without blocking `pronto para aprovação`; the named stage runs it (ship before the merge (also the `qa` lines when QA did not run on that head); a red one in accept becomes a `fix` card).
+
 ## 0.5.0
 
 - Unattended mode: user config `autonomy: unattended` + `merge_authorizations` (per repo and target, never production); `/sdd-kit:flow --unattended` runs `planned` cards from build to merge. Kit state `planned`; `blocked` with reason codes. Hooks: Stop (`stop-guard.sh`, done_when green on the head) and PreToolUse (`hard-gate.sh`, production, messages, secrets, accept). Run state in the git common dir (`run-state.sh`); retry budgets.

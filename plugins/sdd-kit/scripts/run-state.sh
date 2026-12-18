@@ -38,7 +38,17 @@
 #   run-state.sh deliver <card> <merge sha>       record the delivery (ship 9a); the stop guard lets the session end
 #   run-state.sh end <card>                       clear this card's active marker
 #   run-state.sh show <card>                      print the run state as JSON (for status and resume)
-# Exit 64: usage error.
+#   run-state.sh loop-add <card> <loop> --line-file <file>   (or '<json line>'; the file form keeps untrusted ids out of the shell)
+#                                                 append one history line (review-loop.py format) to
+#                                                 <card dir>/review-loop/<loop>.jsonl; exit 2, nothing written, when
+#                                                 the line is invalid. Needs no run (design's goldfish runs before init).
+#   run-state.sh loop-next <card> <loop>          print the next round number (highest rodada + 1; 1 with no history)
+#   run-state.sh loop-decide <card> <loop> --cap <n> --limpas <1|2>
+#                                                 run review-loop.py decide on that history, print its word, pass its
+#                                                 exit (2 = invalid history or options); on convergiu, churn or teto
+#                                                 archive the file as <loop>.<UTC stamp>.jsonl so the next loop
+#                                                 starts at round 1. <loop> = [a-z0-9-]+.
+# Exit 64: usage error (also an invalid card or loop name).
 set -euo pipefail
 common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "run-state: not inside a git repository" >&2; exit 64; }
 SDD_KIT_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -465,10 +475,106 @@ def cmd_show(card, rest):
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
 
+LOOP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}\Z")
+
+
+def loop_file(card, rest, nargs):
+    if len(rest) < 1 or not LOOP_RE.match(rest[0]):
+        die(f"invalid loop name {(rest[0] if rest else '')!r}: use [a-z0-9-]+")
+    if nargs is not None and len(rest) != nargs:
+        die(f"wrong number of arguments: {' '.join(rest)!r}")
+    d = os.path.join(cdir(card), "review-loop")
+    return d, os.path.join(d, rest[0] + ".jsonl")
+
+
+def load_rl(sub):
+    """review-loop.py, loaded only by the loop-* subcommands, so a broken install never takes block or verify down."""
+    try:
+        spec = importlib.util.spec_from_file_location("sddkit_review_loop", os.path.join(SCRIPTS, "review-loop.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception as e:
+        die(f"{sub}: cannot load review-loop.py: {e}", 2)
+
+
+def cmd_loop_add(card, rest):
+    rl = load_rl("loop-add")
+    if len(rest) >= 2 and rest[1] == "--line-file" and len(rest) != 3:
+        die("loop-add: --line-file needs one <file>", 2)
+    if len(rest) == 3 and rest[1] == "--line-file":
+        d, path = loop_file(card, rest[:1], 1)
+        try:
+            with open(rest[2], encoding="utf-8") as f:
+                text = f.read().strip()
+        except (OSError, UnicodeDecodeError) as e:
+            die(f"loop-add: cannot read {rest[2]!r}: {e}", 2)
+        n = sum(1 for x in text.split("\n") if x.strip())
+        if n > 1:
+            die(f"loop-add: --line-file holds {n} lines; one line per call", 2)
+    else:
+        d, path = loop_file(card, rest, 2)
+        text = rest[1]
+    try:
+        o = rl.check_line(text)
+    except rl.Bad as e:
+        die(f"loop-add: {e}", 2)
+    try:
+        lines = rl.load(path)
+    except rl.Bad as e:
+        die(f"loop-add: history {path}: {e}", 2)
+    last = max((x["rodada"] for x in lines), default=0)
+    if o["rodada"] not in (last, last + 1) or o["rodada"] < 1:
+        die(f"loop-add: rodada {o['rodada']} after {last} (use loop-next; nothing written)", 2)
+    if o["rodada"] == last + 1 and o["origem"] != "revisor":
+        die(f"loop-add: a new rodada starts with an `origem: revisor` line (nothing written)", 2)
+    try:
+        os.makedirs(d, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(o, ensure_ascii=True) + "\n")
+    except OSError as e:
+        die(f"loop-add: cannot write {path}: {e.strerror}", 2)
+
+
+def cmd_loop_next(card, rest):
+    rl = load_rl("loop-next")
+    _, path = loop_file(card, rest, 1)
+    try:
+        lines = rl.load(path)
+    except rl.Bad as e:
+        die(f"loop-next: history {path}: {e}", 2)
+    print(max((o["rodada"] for o in lines), default=0) + 1)
+
+
+def cmd_loop_decide(card, rest):
+    rl = load_rl("loop-decide")
+    _, path = loop_file(card, rest, None)
+    if any(not rest[j].startswith("-") and rest[j - 1] not in ("--cap", "--limpas") for j in range(1, len(rest))):
+        die("loop-decide takes <card> <loop> --cap <n> --limpas <1|2>", 2)
+    try:
+        _, cap, limpas = rl.parse_decide([path] + rest[1:])
+        if not os.path.exists(path):
+            raise rl.Bad(f"no history for loop {rest[0]!r} (loop-add the round's lines first)")
+        word = rl.decide(rl.load(path), cap, limpas)
+    except rl.Bad as e:
+        die(f"loop-decide: {e}", 2)
+    if word in ("convergiu", "churn", "teto"):
+        stem, k = path[:-len(".jsonl")] + "." + now_dt().strftime("%Y%m%dT%H%M%SZ"), 0
+        dest = stem + ".jsonl"
+        while os.path.exists(dest):
+            k += 1
+            dest = f"{stem}-{k}.jsonl"
+        try:
+            os.replace(path, dest)
+        except OSError as e:
+            die(f"loop-decide: decided {word} but cannot archive {path}: {e.strerror}", 2)
+    print(word)
+
+
 def main(argv):
     if not argv:
         die("usage: run-state.sh <session-start|session-end|session-show|dir|init|mark|result|verify|counter|block|"
-            "deliver|end|show> ...")
+            "deliver|end|show|loop-add|loop-next|loop-decide> ...")
     sub = argv[0]
     sess = {"session-start": cmd_session_start, "session-end": cmd_session_end, "session-show": cmd_session_show}
     if sub in sess:
@@ -480,7 +586,8 @@ def main(argv):
         print(cdir(card))
         return
     fn = {"init": cmd_init, "mark": cmd_mark, "result": cmd_result, "verify": cmd_verify, "counter": cmd_counter,
-          "block": cmd_block, "deliver": cmd_deliver, "end": cmd_end, "show": cmd_show}.get(sub)
+          "block": cmd_block, "deliver": cmd_deliver, "end": cmd_end, "show": cmd_show,
+          "loop-add": cmd_loop_add, "loop-next": cmd_loop_next, "loop-decide": cmd_loop_decide}.get(sub)
     if not fn:
         die(f"unknown subcommand {sub!r}")
     fn(card, rest)

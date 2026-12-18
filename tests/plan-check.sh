@@ -81,6 +81,20 @@ for want in \
   printf '%s\n' "$out" | grep -qF -- "$want" || { echo "$out"; fail "bad plan: missing line '$want'"; }
 done
 
+# ---- deferred proof: `após a review: <qa|ship|accept>` in place of sha256
+deferred() { # deferred <stage> <done_when command> -> plan file
+  sed -e "s#sha256: $h#após a review: $1#" -e "s#^npm test -- export\$#$2#" "$tmp/plan.md" > "$tmp/deferred.md"; }
+for st in qa ship accept; do
+  deferred "$st" "npm test -- export"
+  out=$(python3 "$pc" "$tmp/card.md" "$tmp/deferred.md" --repo "$tmp/repo") || { echo "$out"; fail "deferred $st: expected exit 0"; }
+done
+deferred deploy "npm test -- export"
+set +e; out=$(python3 "$pc" "$tmp/card.md" "$tmp/deferred.md"); code=$?; set -e
+[ "$code" = 1 ] && printf '%s\n' "$out" | grep -qF "unknown stage" || { echo "$out"; fail "deferred to an unknown stage: expected a gap"; }
+deferred qa "npx vitest tests/export.test.ts"
+set +e; out=$(python3 "$pc" "$tmp/card.md" "$tmp/deferred.md"); code=$?; set -e
+[ "$code" = 1 ] && printf '%s\n' "$out" | grep -qF "is in done_when" || { echo "$out"; fail "deferred test in done_when: expected a gap"; }
+
 # ---- more than 7 steps; usage error
 { echo "## Objetivo"; echo "x"; echo "## Arquivos que mudam"; echo "- a.ts · Mudar · x"; echo "## Passos"
   for i in 1 2 3 4 5 6 7 8; do echo "$i. passo · critérios: 1, 2 · arquivos: a.ts"; done
@@ -90,4 +104,4 @@ set +e; out=$(python3 "$pc" "$tmp/card.md" "$tmp/long.md"); code=$?; set -e
 set +e; python3 "$pc" "$tmp/card.md" 2>/dev/null; code=$?; set -e
 [ "$code" = 2 ] || fail "one argument: expected exit 2, got $code"
 
-echo "PASS: plan-check (good, locked test, bad, long, usage)"
+echo "PASS: plan-check (good, locked test, deferred, bad, long, usage)"

@@ -49,6 +49,7 @@ Apply `sdd-kit:ponytail` at level `full` to every step and file while writing: a
 - <arquivo> · <nome do teste> · prova o critério <n> · falha hoje porque <...>
 ## Testes de aceite
 - <arquivo> · <nome do teste> · critérios: <n> · sha256: <12 hex do arquivo hoje | pendente>
+- <arquivo> · <nome do teste> · critérios: <n> · após a review: <qa|ship|accept>
 ## Decisões
 - <decisão do usuário, ou "Assumido: ...">
 ## Riscos
@@ -62,7 +63,7 @@ Cenário: <ponta a ponta na fronteira pública>
 
 Rules:
 - At most 7 steps. Every step names the files it touches, and each of them is in `## Arquivos que mudam`. Every acceptance criterion of the card is served by at least one step and proven by at least one named test or `done_when` command.
-- `## Testes de aceite` = the tests that prove the criteria; they are locked at approval. An existing test file: `sha256:` = first 12 hex of `sha256sum <file>` now. A test to be written: `pendente`; build writes it red first and records its hash before any production code. Review fails a diff that edits a locked test; build that finds the spec and a locked test in disagreement stops with `blocked: spec_contradiction`, never edits the test to pass. `nenhum` only when every criterion is proven by a `done_when` command.
+- `## Testes de aceite` = the tests that prove the criteria; they are locked at approval. An existing test file: `sha256:` = first 12 hex of `sha256sum <file>` now. A test to be written: `pendente`; build writes it red first and records its hash before any production code. Review fails a diff that edits a locked test; build that finds the spec and a locked test in disagreement stops with `blocked: spec_contradiction`, never edits the test to pass. `nenhum` only when every criterion is proven by a `done_when` command. A proof that can only run after the review (it needs the QA run, the test environment or the merged code) is written `após a review: <qa|ship|accept>` in place of `sha256:`: build locks the test like a `pendente` at the commit that adds it, review marks the criterion `prova pendente · <etapa>` without blocking `pronto para aprovação`, and the named stage runs the proof (`sdd-kit:qa`, `sdd-kit:ship` 9a before the merge, `sdd-kit:accept`). A deferred test never appears in `done_when` (the stop guard needs done_when green before the review); plan-check refuses it when named there. It also stays out of every path the gate or the test runner finds on its own (a `tests/*.sh` glob, jest or pytest discovery, `make test`): put it where only its stage runs it, and name that place in the line; plan-check cannot see a runner's discovery.
 - `done_when` starts from the card's `done_when` block; build's stop guard runs exactly these commands.
 - Nothing outside the card's scope; extra findings become new card proposals at the end.
 - Name every `risk_areas` match and every "ask before" item the plan touches.
@@ -75,7 +76,7 @@ Rules:
 ### 3. Check (deterministic first, then goldfish)
 
 1. Write the plan text to a scratch file; run `python3 <plugin root>/scripts/plan-check.py <card file> <plan file>`. Exit 1: fix each gap and rerun until exit 0.
-2. `sdd-kit:goldfish plan <plan file> <card id>` (implementation readiness, codebase details, zoom-out). Route its findings as that skill says; rerun `plan-check.py` after any fix. Questions for the user join the approval.
+2. `sdd-kit:goldfish plan <plan file> <card id>` (implementation readiness, codebase details, zoom-out); its rounds end by `review-loop.py decide` (loop `goldfish-plan-<call stamp>`, `--limpas 1`). Route its findings as that skill says; rerun `plan-check.py` after any fix. Questions for the user join the approval.
 3. Alarms (before showing the plan):
    - More than 7 steps, or the work crosses more than one context (more than one bounded context when `domain` is on, more than one deployable or module boundary, or more than one session can hold): stop, propose `architecture` (tracks.md format); on the user's yes, continue in RFC mode in this same run; the `change: {from: standard, to: architecture, reason: size}` line goes in RFC mode's one event (posted at RFC start), never in a separate event.
    - A criterion with no step or test you can write (plan-check keeps failing on it after one rewrite, or the cause or option is unknown): propose `investigation` (`reason: unknown`).
@@ -122,7 +123,7 @@ Decisions the RFC needs from the user follow the planning questions rule (`sdd-k
 
 ### 3. Design review (independent, design 9.2)
 
-Run `sdd-kit:goldfish rfc <RFC file at a fixed SHA> <card id>`: zoom-out (with the false-compromise check), comprehension, design critic, and implementation readiness on section 7 (slices independently shippable, zero decisions left). Each reviewer gets only the card text, the RFC file, the repo rules file and the ADRs the RFC cites. Rounds until 2 consecutive clean rounds, max 3 (goldfish stop rule). Fix what is in scope; scope, contract, stored-data and security findings become decisions asked with `Aprovo o RFC?`; an unresolved blocker loops back to 2.
+Run `sdd-kit:goldfish rfc <RFC file at a fixed SHA> <card id>`: zoom-out (with the false-compromise check), comprehension, design critic, and implementation readiness on section 7 (slices independently shippable, zero decisions left). Each reviewer gets only the card text, the RFC file, the repo rules file and the ADRs the RFC cites. Rounds by `review-loop.py decide` (loop `goldfish-rfc-<call stamp>`, `--limpas 2`, `--cap 3`; goldfish stop rule). Fix what is in scope; scope, contract, stored-data and security findings become decisions asked with `Aprovo o RFC?`; an unresolved blocker loops back to 2.
 
 ### 4. Decide and record
 

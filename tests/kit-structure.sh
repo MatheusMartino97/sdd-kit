@@ -162,4 +162,43 @@ done
 if [ -z "$gaps" ]; then echo "PASS: kit-structure hooks scripts and eval pairs"
 else bad "hooks/evals gaps:$gaps"; fi
 
+# ---- 12. review loops: every autonomous review loop decides by review-loop.py, no skill keeps its own round count
+gaps=""
+for k in review build qa goldfish design; do
+  grep -qF "review-loop.py decide" "plugins/sdd-kit/skills/$k/SKILL.md" || gaps="$gaps $k:no-decide"
+done
+for f in plugins/*/skills/*/SKILL.md; do
+  case "$f" in */skills/ddd-*) continue;; esac
+  grep -qiE 'max 3|rounds until' "$f" && gaps="$gaps $f:own-round-count"
+done
+if [ -z "$gaps" ]; then echo "PASS: kit-structure review-loop (every loop calls review-loop.py decide)"
+else bad "review-loop gaps:$gaps"; fi
+# ---- 13. review-comprehension: the full review runs the comprehension reader on the PR text
+r=plugins/sdd-kit/skills/review/SKILL.md; gaps=""
+grep -qF "egm-comprehension" "$r" || gaps="$gaps review:egm-comprehension"
+grep -qF "exceção ao contrato de independência" "$r" || gaps="$gaps review:exception"
+if [ -z "$gaps" ]; then echo "PASS: kit-structure review-comprehension"
+else bad "review-comprehension gaps:$gaps"; fi
+# ---- 14. review-deferred: a proof after the review is marked pending and run by the named stage
+gaps=""
+grep -qF "prova pendente ·" "$r" || gaps="$gaps review:prova-pendente"
+for k in design qa ship accept; do
+  grep -qF "após a review:" "plugins/sdd-kit/skills/$k/SKILL.md" || gaps="$gaps $k:no-deferred"
+done
+if [ -z "$gaps" ]; then echo "PASS: kit-structure review-deferred"
+else bad "review-deferred gaps:$gaps"; fi
+# ---- 15. version: plugin.json, marketplace metadata and the sdd-kit entry agree, and the CHANGELOG has the entry
+want=0.6.0
+vs=$(python3 -c '
+import json
+p = json.load(open("plugins/sdd-kit/.claude-plugin/plugin.json"))["version"]
+m = json.load(open(".claude-plugin/marketplace.json"))
+e = [x.get("version") for x in m.get("plugins", []) if x.get("name") == "sdd-kit"]
+print(p, m.get("metadata", {}).get("version"), e[0] if e else None)')
+gaps=""
+for v in $vs; do [ "$v" = "$want" ] || gaps="$gaps version:$v"; done
+grep -qxF "## $want" CHANGELOG.md || gaps="$gaps CHANGELOG:no-$want"
+if [ -z "$gaps" ]; then echo "PASS: kit-structure version ($want)"
+else bad "version gaps (want $want in plugin.json, marketplace metadata, sdd-kit entry, CHANGELOG):$gaps"; fi
+
 [ "$errors" = 0 ] || { echo "kit-structure: $errors check(s) failed"; exit 1; }
