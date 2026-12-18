@@ -90,7 +90,7 @@ def load(path):
     except UnicodeDecodeError:
         raise Bad(f"{path} is not UTF-8 text")
     lines, prev = [], 0
-    for n, raw in enumerate(text.splitlines(), 1):
+    for n, raw in enumerate(text.split("\n"), 1):
         if not raw.strip():
             continue
         o = check_line(raw, f"line {n}")

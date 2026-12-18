@@ -35,6 +35,11 @@ exit2 "check-line with id null on a routing line" python3 "$rl" check-line "$(L 
 { L 1 revisor A ran null null null null; L 2 revisor A ran '"y"' '"minor"' '"aberto"' false; route 2 A y major corrigido true; } > "$tmp/h5.jsonl"
 [ "$(python3 "$rl" decide "$tmp/h5.jsonl" --cap 3 --limpas 2)" = convergiu ] || fail "convergiu is checked before churn"
 
+{ clean 1 A; find_ 2 A f1 major; route 2 A f1 major corrigido false; clean 3 A; } > "$tmp/h6.jsonl"
+[ "$(python3 "$rl" decide "$tmp/h6.jsonl" --cap 3 --limpas 2)" = continua ] || fail "clean rounds must be consecutive (clean, dirty, clean is not convergiu)"
+{ clean 1 A; clean 2 A; clean 1 A; } > "$tmp/h7.jsonl"
+exit2 "decide on a rodada going back" python3 "$rl" decide "$tmp/h7.jsonl" --cap 3 --limpas 2
+
 # ---- run-state.sh loop-* wrappers
 git init -q "$tmp/repo"; cd "$tmp/repo"
 hist="$(bash "$rs" dir PR-9)/review-loop/review.jsonl"
@@ -51,6 +56,11 @@ exit2 "loop-add opening a round with a routing line" bash "$rs" loop-add PR-9 re
 [ "$(wc -l < "$hist")" = 1 ] || fail "refused loop-add lines must not be written"
 bash "$rs" loop-add PR-9 review "$(route 1 A "a'\$(touch $tmp/pwned)'.py:r:k" major corrigido false)" || fail "a routing line of the current round must be accepted"
 bash "$rs" loop-add PR-9 review "$(clean 2 A)" || fail "the next round must be accepted"
+L 2 revisor A ran '"x\u2028y.py:r:k"' '"minor"' '"aberto"' false > "$tmp/sep.json"
+bash "$rs" loop-add PR-9 review --line-file "$tmp/sep.json" || fail "loop-add of an id with U+2028 must exit 0"
+[ "$(bash "$rs" loop-next PR-9 review)" = 3 ] || fail "a line with U+2028 in a string must read back as one line"
+exit2 "loop-add --line-file without a path" bash "$rs" loop-add PR-9 review --line-file
+exit2 "loop-add of a rodada going back" bash "$rs" loop-add PR-9 review "$(clean 1 A)"
 exit2 "loop-decide on a missing history" bash "$rs" loop-decide PR-9 other --cap 3 --limpas 2
 exit2 "loop-decide with a stray argument" bash "$rs" loop-decide PR-9 review extra --cap 3 --limpas 2
 { L 2 revisor A ran '"x"' '"minor"' '"aberto"' false; L 2 revisor A ran '"y"' '"minor"' '"aberto"' false; } > "$tmp/two.json"
@@ -98,12 +108,21 @@ gap() { # gap <label> <text>
   local out code=0; out=$(python3 "$pc" "$tmp/card.md" "$tmp/plan.md") || code=$?
   [ "$code" = 1 ] && grep -qF "$2" <<<"$out" || { echo "$out"; fail "$1: expected a gap with '$2'"; }; }
 plan "sha256: 0123456789ab · após a review: qa" "npm test -- export"; gap "both sha256 and após a review" "pick one"
+plan "sha256: pendente" "npm test -- export"; sed -i 's#exports only filtered rows · critérios#linha \`após a review:\` no nome · critérios#' "$tmp/plan.md"
+out=$(python3 "$pc" "$tmp/card.md" "$tmp/plan.md") || { echo "$out"; fail "a test name mentioning após a review: is not a deferred line"; }
 for cmd in "bash ./tests/export.test.ts" "bash tests/export.test.ts;" "bash 'tests/export.test.ts'"; do
   plan "após a review: ship" "$cmd"; gap "deferred test in done_when as: $cmd" "is in done_when"
 done
 
 plan "após a review: qa" "bash tests/export.test.ts"; sed -i 's#^- tests/export.test.ts · exports only filtered rows · critérios#- ./tests/export.test.ts · exports only filtered rows · critérios#' "$tmp/plan.md"
 gap "plan line written with ./" "is in done_when"
+
+# ---- skill text: each loop calls decide, and a deferred criterion never blocks build or verification
+sk="$root/plugins/sdd-kit/skills"
+for pair in "build|loop-decide <card> build-passo-<n>" "build|Loop \`seguranca\`" "build|only proof is a deferred line (\`após a review: <stage>\`) is skipped here" \
+  "review|\`review-leve\` (light mode)" "verification-before-completion|the mark \`prova pendente · <etapa>\` until that stage runs it"; do
+  grep -qF "${pair#*|}" "$sk/${pair%%|*}/SKILL.md" || fail "${pair%%|*}/SKILL.md lost: ${pair#*|}"
+done
 
 # ---- version: the sdd-kit-design entry stays out of the 0.6.0 bump
 python3 - "$root/.claude-plugin/marketplace.json" <<'PY' || fail "sdd-kit-design must stay 0.5.0"

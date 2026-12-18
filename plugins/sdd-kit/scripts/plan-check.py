@@ -19,7 +19,7 @@ import sys
 MAX_STEPS = 7
 CRIT_REF = re.compile(r"crit[ée]rios?\s*:?\s*((?:\d+\s*(?:,|e|and)?\s*)+)", re.IGNORECASE)
 SHA = re.compile(r"sha256:\s*([0-9a-fA-F]{12,64}|pendente)\b")
-DEFERRED = re.compile(r"após a review:\s*(\S+)", re.IGNORECASE)
+DEFERRED = re.compile(r"^após a review:\s*(\S*)\s*$", re.IGNORECASE)   # a whole ` · ` field, never text inside the test name
 STAGES = ("qa", "ship", "accept")
 PLAN_OPEN = "<!-- sdd-kit:plan v1 -->"
 PLAN_CLOSE = "<!-- /sdd-kit:plan -->"
@@ -181,7 +181,7 @@ def check(card_text, plan_text, repo=None):
         if t[2:].strip().lower().startswith("nenhum"):
             continue
         rel = t[2:].split(" · ", 1)[0].strip().strip("`").strip().removeprefix("./")
-        d = DEFERRED.search(t)
+        d = next((m for m in (DEFERRED.match(f.strip()) for f in t[2:].split(" · ")) if m), None)
         if d:
             if SHA.search(t):
                 fails.append(("Testes de aceite", f"both `sha256:` and `após a review:` (pick one): {t[:80]}"))

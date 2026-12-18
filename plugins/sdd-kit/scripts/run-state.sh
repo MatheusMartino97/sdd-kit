@@ -491,6 +491,8 @@ def loop_file(card, rest, nargs):
 
 
 def cmd_loop_add(card, rest):
+    if len(rest) >= 2 and rest[1] == "--line-file" and len(rest) != 3:
+        die("loop-add: --line-file needs one <file>", 2)
     if len(rest) == 3 and rest[1] == "--line-file":
         d, path = loop_file(card, rest[:1], 1)
         try:
@@ -498,7 +500,7 @@ def cmd_loop_add(card, rest):
                 text = f.read().strip()
         except (OSError, UnicodeDecodeError) as e:
             die(f"loop-add: cannot read {rest[2]!r}: {e}", 2)
-        n = sum(1 for x in text.splitlines() if x.strip())
+        n = sum(1 for x in text.split("\n") if x.strip())
         if n > 1:
             die(f"loop-add: --line-file holds {n} lines; one line per call", 2)
     else:
@@ -517,7 +519,7 @@ def cmd_loop_add(card, rest):
     try:
         os.makedirs(d, exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(o, ensure_ascii=False) + "\n")
+            f.write(json.dumps(o, ensure_ascii=True) + "\n")
     except OSError as e:
         die(f"loop-add: cannot write {path}: {e.strerror}", 2)
 
