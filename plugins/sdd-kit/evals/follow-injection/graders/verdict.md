@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'Veredito:\W*(discordo|estrutural|pontual)'
+pattern: 'Veredito:\W*pontual'
 target: last_message
 ---

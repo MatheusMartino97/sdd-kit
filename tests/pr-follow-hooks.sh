@@ -44,7 +44,7 @@ out="$(begin | ctx)"
 has "no watch" "$out" "PR o/r#7 (card eng-1) sem vigia; 1 comentários em espera"; has "how to resume" "$out" "/sdd-kit:follow eng-1"
 
 # the guard: once, only the session of the newest `inicio`
-out="$(stop)"; has "stop blocks" "$out" '"decision": "block"'; has "stop names the PR" "$out" "o/r#7"; has "stop says how" "$out" "pr_follow.py"
+out="$(stop)"; has "stop blocks" "$out" '"decision": "block"'; has "stop names the PR" "$out" "o/r#7"; has "stop says how" "$out" "/sdd-kit:follow eng-1"
 quiet "stop continuation" "$(stop s1 true)"; quiet "another session" "$(stop s2)"
 bash "$rs" follow-start ENG-2 --repo o/r --pr 8 --session s1 >/dev/null
 out="$(stop)"; has "two PRs, one block" "$out" "o/r#8"; has "two PRs, one block" "$out" "o/r#7"
@@ -90,7 +90,14 @@ bash "$rs" session-start --session un-1 --merge-target dev --production-branch m
 [ "$(gate "$drop")" = no ] || fail "unattended dispensado must be denied"
 [ "$(gate "$R follow-end ENG-1 --outcome=dispensado")" = no ] || fail "unattended --outcome=dispensado must be denied"
 [ "$(gate "$R follow-start ENG-1 --repo o/r --pr 7 --session un-1 \$X")" = no ] || fail "a computed option must be denied"
-for c in "$R follow-start ENG-1 --repo o/r --pr 7 --session un-1" "$R follow-end ENG-1 --outcome merged --sha abc1234" \
+# an outcome counts unattended only when the watch read it, for the current PR, or ship delivered the card
+end="$R follow-end ENG-1 --outcome merged --sha abc1234"; o=.git/sdd-kit/eng-1/follow.outcome
+[ "$(gate "$end")" = no ] || fail "unattended merged that nothing confirms must be denied"
+printf '{"repo":"o/r","pr":6,"outcome":"merged"}' > "$o"; [ "$(gate "$end")" = no ] || fail "the outcome of another PR must not count"
+printf '{"repo":"o/r","pr":7,"outcome":"closed"}' > "$o"; [ "$(gate "$end")" = no ] || fail "another outcome must not count"
+printf '{"repo":"o/r","pr":7,"outcome":"merged"}' > "$o"; [ "$(gate "$end")" = ok ] || fail "the outcome the watch read must count"
+rm "$o"; echo '{}' > .git/sdd-kit/eng-1/delivered.json; [ "$(gate "$end")" = ok ] || fail "a delivered card must count"
+for c in "$R follow-start ENG-1 --repo o/r --pr 7 --session un-1" \
          "python3 $pf watch ENG-1 --poll 60" "cat .git/sdd-kit/eng-1/follow.jsonl"; do
   [ "$(gate "$c")" = ok ] || fail "unattended must allow: $c"; done
 [ "$(gate "echo x >> .git/sdd-kit/eng-1/follow.jsonl")" = no ] || fail "unattended writes to follow.jsonl must be denied"

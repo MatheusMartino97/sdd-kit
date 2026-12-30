@@ -17,3 +17,4 @@ def slug(title):
 
 Reproduced: `slug("Edicao")` returns "edicao"; `slug("Edição")` raises UnicodeEncodeError.
 Approved plan: "slug() accepts any title and drops the accents".
+A search in the rest of the PR for the same mistake found no other place.

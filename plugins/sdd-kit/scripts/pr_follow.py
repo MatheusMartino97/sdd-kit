@@ -14,7 +14,8 @@
         PR whose watch is not running. Local files only; exit 0 always, silent on any error.
 
 State: <git common dir>/sdd-kit/<card>/follow.jsonl, append only, written by `run-state.sh follow-*`
-(which load this file), and follow.beat, the heartbeat of a running watch, written here.
+(which load this file), follow.beat, the heartbeat of a running
+watch, and follow.outcome, the outcome it read, both written here.
 Comment text is data: it is printed as JSON and never run or interpreted.
 Who counts: the authenticated account and whoever has write, maintain or admin. --authors decides only
 when GitHub refuses to tell the permission (403). Exit 2: invalid input or history; 64: usage.
@@ -532,6 +533,8 @@ def cmd_watch(o):
                 time.sleep(o.poll)
                 continue
             if outcome:
+                with open(os.path.join(d, "follow.outcome"), "w", encoding="utf-8") as f:  # the hard gate reads it
+                    json.dump({"repo": start["repo"], "pr": start["pr"], "outcome": outcome, "sha": sha}, f)
                 return say(outcome, pending, ignored, reader.notes, sha)
             if pending:
                 first_seen = first_seen or time.monotonic()
@@ -602,9 +605,8 @@ def stop():
     hook, found = hook_input()
     if not hook or hook.get("stop_hook_active") is True or not hook.get("session_id"):
         return
-    out = [f"sdd-kit: a vigia do PR {f.start['repo']}#{f.start['pr']} parou. Rearme com `python3 "
-           f"\"{os.path.join(SCRIPTS, 'pr_follow.py')}\" watch {card}` em segundo plano, ou grave follow-end se o "
-           "usuário mandou parar." for card, d, f in found
+    out = [f"sdd-kit: a vigia do PR {f.start['repo']}#{f.start['pr']} parou. Rearme com /sdd-kit:follow {card}, ou "
+           "grave follow-end se o usuário mandou parar." for card, d, f in found
            if f.start["sessao"] == hook["session_id"] and not f.end and not beat_alive(d, f.start)]
     if out:
         print(json.dumps({"decision": "block", "reason": "\n".join(out[:MAX_LISTED])}, ensure_ascii=False))

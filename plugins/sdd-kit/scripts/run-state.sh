@@ -50,8 +50,9 @@
 #                                                 starts at round 1. <loop> = [a-z0-9-]+.
 #   run-state.sh follow-start <card> --repo <o/r> --pr <n> --session <claude session id> [--retomar]
 #                                                 open or resume the follow-up of the card's PR (pr_follow.py watch) and
-#                                                 print <card dir>/follow.jsonl, or `encerrado <outcome>` with nothing
-#                                                 written when it already ended. --retomar (the user asked) reopens it and
+#                                                 print <card dir>/follow.jsonl, or, with nothing written,
+#                                                 `encerrado <outcome>` when it already ended and
+#                                                 `ja_vigiado <session>` when another session's watch is running. --retomar (the user asked) reopens it and
 #                                                 clears the stop counts.
 #   run-state.sh follow-check <card> --lote <file> | --diff <base>..<head>
 #                                                 stop rules: `segue`, `para mesma_pessoa <author>` (before investigating
@@ -624,6 +625,10 @@ def cmd_follow_start(card, rest):
         asked = pf.Follow(follow.history, (repo, pr))
         if asked.end:
             print(f"encerrado {asked.end}")
+            return
+        beat = pf.beat_alive(os.path.dirname(path), {"repo": repo, "pr": pr})
+        if beat and beat.get("sessao") != sid:
+            print(f"ja_vigiado {beat.get('sessao')}")
             return
         if follow.start and pf.pr_of(follow.start) == (repo, pr) and follow.start["sessao"] == sid:
             print(path)

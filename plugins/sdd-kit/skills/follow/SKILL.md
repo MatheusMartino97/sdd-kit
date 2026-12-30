@@ -18,7 +18,7 @@ The goal is the root cause. No comment gets a patch over a symptom, and a wrong 
 ## 1. Start or resume
 
 1. Card and PR: `find_pr_by_branch` on the card's branch, or the PR given. No PR: say so and stop.
-2. `<rs> follow-start <card> --repo <owner/name> --pr <n> --session ${CLAUDE_SESSION_ID}`. It prints the state path, or `encerrado <outcome>`: say it and stop, without a watch. `--retomar` only when the user asks to follow again; never in an unattended run (the hook denies it).
+2. `<rs> follow-start <card> --repo <owner/name> --pr <n> --session ${CLAUDE_SESSION_ID}`. It prints the state path; `encerrado <outcome>`: say it and stop, without a watch; `ja_vigiado <session>`: another session follows this PR, say which and stop. `--retomar` only when the user asks to follow again; never in an unattended run (the hook denies it).
 3. Read the state file's `espera: true` comments: show each one still waiting for the user, once.
 4. Watch, as a background command: `<pf> watch <card> --poll <ci.poll_seconds, default 60>`, plus `--authors <code_authors>` when the config has them. Say before starting that it has no fixed end: it ends at the next round of comments or at the PR's outcome. Its end wakes this session. One watch per PR. Every comment at any time, the kit's own notes included: `list_review_feedback(pr)`.
 
@@ -45,16 +45,17 @@ Read every comment of the round before touching anything.
 3. Investigate each one: read the code at the PR head, try to reproduce (a failing test or a command of the repo, under the execution permission of tracks.md), look for the same cause in the other comments and in the rest of the code. An earlier session may have fixed it: look in the PR's commits; already pushed -> record it (steps 5 and `follow-fix`) and do not fix it again.
 4. Give each one verdict (section 4).
 5. `<rs> follow-round <card> --file <file>` with `{comentarios: [{id, autor, criado, pede_mudanca, veredito, causa, espera?}], ignorados: [{id, autor}]}`. `causa` = one sentence, required for `discordo`, `estrutural`, `pontual`, null for the others. `espera: true` = waiting for the user. It prints the round number.
-6. Independent `pontual` items go on (section 5), even when another item waits for the user. A `pontual` that shares a cause or a file with a waiting item waits too (`espera: true`).
-7. Stops: section 6. Then restart the watch (section 1, step 4).
+6. Independent `pontual` items go on (section 5), even when another item waits for the user, unless the wait is a `mesmo_trecho` (section 6). A `pontual` that shares a cause or a file with a waiting item waits too (`espera: true`).
+7. Before any other question that ends the turn (a permission, a build stop), record the comments it holds with `espera: true`, and without it after the answer: a pending comment comes back on the next watch at once.
+8. Stops: section 6. Then restart the watch (section 1, step 4).
 
 ## 4. Verdicts, first that applies
 
 Show every comment's verdict in a line of its own, in this exact form, followed by the evidence:
 
+- `Veredito: estrutural`, kind `escopo`: doing what it asks changes scope, public contract, stored data or security. Checked before `discordo` and valid on the first comment, also when the approved plan says otherwise: the user decides, with three paths and one recommendation.
 - `Veredito: discordo`: the code or a test shows the comment is wrong, or it asks for something other than the approved plan without proving a defect. Change nothing and answer nobody: call the user with the proof and a ready answer.
 - `Veredito: estrutural`: the cause is outside what the PR set out to change. No patch: call the user with the root cause, three paths and one recommendation. One sign is enough:
-  - the fix changes scope, public contract, stored data or security (stop kind `escopo`, valid on the first comment);
   - two or more comments have the same cause;
   - the same defect exists in other places;
   - the fix would only treat the symptom;
@@ -69,7 +70,7 @@ Never answer the reviewer, resolve a thread or mention anyone: that is the user'
 
 1. Search the rest of the PR for the same mistake. In more than one place: the verdict becomes `estrutural`; record it again.
 2. `<base>` = the branch head now. Re-enter `sdd-kit:build` on the card's branch, keeping the state: failing test first, fix the cause, gate, per-commit review, owner check. Red after a fix: `sdd-kit:debugging` and `debug_attempts`, as build says; budget spent -> record the comment with `espera: true` and call the user (unattended: `blocked: retry_budget`).
-3. Before the push: `<rs> follow-check <card> --diff <base>..<head>`. `para mesmo_trecho <file:line>`: push nothing, section 6.
+3. Before the push: `<rs> follow-check <card> --diff <base>..<head>`. `para mesmo_trecho <file:line>`: section 6, and nothing leaves this branch until the user answers, not even an independent fix or the next build step: a push would carry the held commit. Record the other `pontual` items not pushed yet with `espera: true`.
 4. Push as build does, then `<rs> follow-fix <card> --ids <id,id> --base <base> --head <head>`.
 
 Every fix born from a comment goes through steps 3 and 4, also one the user asked for.
@@ -81,8 +82,8 @@ Every fix born from a comment goes through steps 3 and 4, also one the user aske
 | `discordo` | verdict `discordo` | `discordo`, `espera: true` |
 | `estrutural` | verdict `estrutural` | `estrutural`, `espera: true` |
 | `escopo` | `estrutural` by scope, contract, stored data or security | `estrutural`, `espera: true` |
-| `mesma_pessoa` | safety net: the same person asks for a change again after a fix | the whole round `entregue` |
-| `mesmo_trecho` | safety net: the same stretch needs a second fix | the comment `entregue`; the fix stays in a local commit |
+| `mesma_pessoa` | safety net: the same person asks for a change again after a fix | the whole round `entregue`, `espera: true` |
+| `mesmo_trecho` | safety net: the same stretch needs a second fix | the comment `entregue`, `espera: true`; the fix stays in a local commit |
 
 Origin, one rule for all kinds: `plano` = the code follows the approved plan and the defect is in the plan, card or RFC; `revisao` = the plan was right and the kit's review, already run, should have caught it; `comentario` = the comment is wrong (every `discordo`); `desconhecida` = none can be proved, also before the first review.
 
@@ -99,8 +100,9 @@ The user's answer:
 | "conserta" | record the comment again as `pontual`, without `espera`; section 5 |
 | "muda o plano" or the scope | `set_state(in_progress)` with its event, then `sdd-kit:design` (re-plan); approved again -> record as `pontual`; section 5 |
 | "deixa como está" | record the same verdict without `espera`; the code does not change |
-| `mesmo_trecho`: "pode enviar" | `follow-start ... --retomar`, `follow-check --diff`, push, `follow-fix` |
-| `mesmo_trecho`: "não" | `git revert` the local commit; never rewrite history |
+| `mesma_pessoa`: any (the fix is the user's) | record the round again as `entregue`, without `espera` |
+| `mesmo_trecho`: "pode enviar" | `follow-start ... --retomar`, `follow-check --diff`, push, `follow-fix`; record it again as `entregue`, and the other held items, without `espera` |
+| `mesmo_trecho`: "não" | `git revert` the local commit, never rewrite history; record as above |
 | "volta a acompanhar" | `follow-start ... --retomar`, which clears the counts, then the watch |
 | "para de acompanhar" | `<rs> follow-end <card> --outcome dispensado`; no stage follows this PR again until the user asks |
 

@@ -102,6 +102,7 @@ reset 7; start ign 7 >/dev/null; issue 7 <<<"[[3,\"leo\",\"$T0\",\"oi\"]]"
 eq "ignored open no round" "$(jq_ 'd["evento"] + " " + d["sha"] + " " + str(len(d["ignorados"]))' <<<"$r")" "merged feed123 1"
 reset 7; start shut 7 >/dev/null; pull 7 closed null null
 eq "closed" "$(watch shut | jq_ 'd["evento"]')" closed
+eq "the watch records the outcome it read" "$(jq_ 'd["outcome"] + str(d["pr"])' < .git/sdd-kit/shut/follow.outcome)" closed7
 
 # quiet time joins comments; max-wait caps it
 reset 7; start quiet 7 >/dev/null; now=$(date -u +%Y-%m-%dT%H:%M:%SZ); issue 7 <<<"[[1,\"ana\",\"$now\",\"a\"]]"
@@ -145,6 +146,10 @@ eq "after the safety net only the outcome" "$(watch who | jq_ 'd["evento"]')" me
 pull 7 open null null; start who 7 --retomar >/dev/null
 eq "retomar clears the count" "$(lote who <<<"[$(L issue:11 ana $T9 true)]")" segue
 eq "handed over stays handed over" "$(watch who | jq_ '" ".join(c["id"] for c in d["comentarios"])')" issue:10
+
+# handed over and still unanswered: waits for the user, and the watch does not return it
+start hand 7 >/dev/null; issue 7 <<<"[[10,\"bia\",\"$T0\",\"novo\"]]"; rnd hand <<<"{\"comentarios\":[$(C issue:10 bia $T0 true entregue ',"espera":true')]}" >/dev/null
+( sleep 0.6; pull 7 closed null null ) & eq "handed over waits" "$(watch hand | jq_ 'len(d["comentarios"])')" 0; wait; pull 7 open null null
 
 # ---- same stretch
 edit() { sed -i.bak "$1" a.txt; rm -f a.txt.bak; git commit -qam "$2"; }
@@ -197,6 +202,8 @@ reset 7; start beat 7 >/dev/null; bt=.git/sdd-kit/beat/follow.beat
 timeout 60 python3 "$pf" watch beat --poll 1 >"$tmp/w" & wp=$!
 for _ in $(seq 50); do [ -f "$bt" ] && break; sleep 0.1; done; [ -f "$bt" ] || fail "no heartbeat"
 r=$(watch beat); eq "live watch blocks" "$(jq_ 'd["evento"] + " " + d["avisos"][0]' <<<"$r")" "ja_vigiado s1"
+eq "another session does not take a watched PR" "$(bash "$rs" follow-start beat --repo o/r --pr 7 --session s2)" "ja_vigiado s1"
+eq "the same session goes on" "$(basename "$(start beat 7)")" follow.jsonl
 bash "$rs" follow-end beat --outcome dispensado; wait "$wp" || true
 eq "a running watch sees the end" "$(jq_ 'd["evento"]' < "$tmp/w")" encerrado
 start beat 7 --retomar >/dev/null; pull 7 closed null null
