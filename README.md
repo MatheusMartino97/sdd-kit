@@ -2,7 +2,7 @@
 
 A Claude Code plugin marketplace for spec-driven development. It covers the whole lifecycle, from a raw request to a released card, and scales the ceremony to each card's size and risk: a typo fix takes the `trivial` track, a contract change takes `architecture`.
 
-Status: 0.6.0, every step of `docs/design.md` section 16 built, plus unattended mode and agent-ready cards; what each step and the 0.5.0 features still need from real use is in `docs/real-use.md`. No contract guarantee before 1.0.
+Status: 0.7.0, every step of `docs/design.md` section 16 built, plus unattended mode and agent-ready cards; what each step and the later features still need from real use is in `docs/real-use.md`. No contract guarantee before 1.0.
 
 ## Install
 
@@ -30,6 +30,8 @@ Cloud sessions (claude.ai/code): add the marketplace `MatheusMartino97/sdd-kit` 
 |---|---|
 | `/sdd-kit:flow <card>` | routes a card through its track: `trivial`, `fix`, `standard`, `architecture`, `investigation`, `incident` |
 | `/sdd-kit:groom`, `design`, `build`, `pr`, `review`, `qa`, `ship [--prod]`, `accept` | downstream stages, also runnable alone |
+| `/sdd-kit:follow <card>` | follows the card's PR from draft to merge or close: judges each round of comments as wrong, structural or local, fixes only the local ones and calls you for the rest |
+| `/sdd-kit:retro pr <n>` | short retro of one merged PR, written outside the repo; `ship` and `follow` start it |
 | `/sdd-kit:plan-cycle`, `/sdd-kit:retro`, `/sdd-kit-design:week` | cadence |
 | `/sdd-kit:intake`, `discover`, `shape`, `decide`, `breakdown`, `outcome` | upstream, from a raw request to ready cards (doc tool: Notion) |
 | `/sdd-kit:investigate`, `/sdd-kit:incident`, `/sdd-kit:handoff`, `/sdd-kit:domain` | special tracks, branch ownership, DDD artifacts |

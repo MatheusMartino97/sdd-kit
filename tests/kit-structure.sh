@@ -205,7 +205,7 @@ done
 if [ -z "$gaps" ]; then echo "PASS: kit-structure follow (verdicts, stops, evals)"
 else bad "follow gaps:$gaps"; fi
 # ---- 15. version: plugin.json, marketplace metadata and the sdd-kit entry agree, and the CHANGELOG has the entry
-want=0.6.0
+want=0.7.0
 vs=$(python3 -c '
 import json
 p = json.load(open("plugins/sdd-kit/.claude-plugin/plugin.json"))["version"]

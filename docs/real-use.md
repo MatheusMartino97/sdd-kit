@@ -89,3 +89,11 @@ Construída num PR só (2026-12-15), por pedido do dono, a partir da revisão do
 | Config com host | `projects/<host>/<dono>/<repo>.yml`, `--repo-key`, migração do caminho 0.3.x, falha alta sem babá | `tests/project-config.sh` | migração de uma config 0.3.x real | o aviso de migração e o `mv` sugerido funcionando |
 | Evals | um par de disparo e não disparo para `goldfish` e `status` | — | ≥ 5 + ≥ 5 em `build`, `pr`, `review`, `ship`, `accept` (17.7) | `claude plugin eval` com ≥ 90% por skill |
 
+## 0.7.0: acompanhamento do PR, decisões registradas e retro de PR
+
+| Peça | Construído | Testado localmente | Pendente de uso real | O que prova |
+|---|---|---|---|---|
+| Vigia do PR | `pr_follow.py`, `run-state.sh follow-*`, hooks SessionStart e Stop | `tests/pr-follow.sh`, `tests/pr-follow-hooks.sh`, com `gh` simulado | uma rodada de comentários de um revisor de verdade | a sessão acordando com a rodada e, depois de fechada e reaberta, o lembrete na tela |
+| Vereditos | skill `follow` | sete casos `evals/follow-*`, uma execução por caso | vereditos num PR com revisor de fora | paradas gravadas no card com o tipo e a origem que o usuário confirma |
+| Decisões registradas | `record-check.py`, etapa `pr` | `tests/record-check.sh` | um PR com desvio do RFC | o revisor achando o desvio pelo link, sem perguntar |
+| Retro de PR | `pr-retro.py`, `/sdd-kit:retro pr <n>` | `tests/pr-retro.sh` | três PRs mergeados com retro, um deles direto no GitHub | a retro de cadência lendo as três e mostrando uma lição repetida |

@@ -43,6 +43,26 @@ Caminho ou assunto que, tocado por um **Card**, eleva a **Trilha** mínima para 
 _Avoid_: zona crítica
 _Status_: active
 
+**Acompanhamento do PR**:
+O período em que o kit vigia os comentários do pull request de um **Card**, do rascunho até o merge ou o fechamento.
+_Avoid_: monitoramento, babá do PR
+_Status_: active
+
+**Rodada**:
+Um conjunto de comentários do pull request lido e julgado de uma vez, depois que os revisores param de escrever.
+_Avoid_: lote, leva
+_Status_: active
+
+**Veredito**:
+A resposta do kit a um comentário: `discordo`, `estrutural` ou `pontual`.
+_Avoid_: classificação, triagem
+_Status_: active
+
+**Parada**:
+O momento em que o **Acompanhamento do PR** deixa de consertar e chama o usuário, com tipo e origem gravados num **Evento**.
+_Avoid_: bloqueio, escalada
+_Status_: active
+
 **Pedido**:
 O que chega cru ao upstream, antes de virar doc ou **Card**.
 _Avoid_: demanda, request

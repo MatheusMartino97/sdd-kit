@@ -139,7 +139,8 @@ Aprovação do PR = o "sim" do usuário ao merge no 9a, gravado como `pr_comment
 
 - "Acima" e "abaixo" valem só na faixa normal (`trivial` < `fix` < `standard` < `architecture`).
 - Invariantes: o gate nunca é pulado. Burocracia adiada não é removida: o que é adiado vira card na classificação (4.5).
-- 11 na trilha `standard` significa "grava o evento de retro do card"; a retro em si é de cadência (8.3).
+- 11 na trilha `standard` significa "grava o evento de retro do card"; a retro de cadência continua à parte (8.3).
+- 0.7.0, em toda trilha com PR: acompanhamento do rascunho até o merge ou o fechamento (`/sdd-kit:follow`) e uma retro curta por PR mergeado (8.3). Em `incident`, a retro espera a produção.
 
 ### 4.2 Eixos
 
@@ -197,6 +198,7 @@ outcome: {review_blocker: 0, rework: 0, test_env_bug: 0}
 - Destino por `calibration` (11.1): `card_comment` (padrão, D21) ou `local` (`~/.local/share/sdd-kit/calibration/<projeto>.jsonl`) para tracker compartilhado com cliente ou público; `off` desliga.
 - Comparar projetos: só o resumo numérico sai da ferramenta, nunca texto do card.
 - `owner_inputs` (0.4.0): paradas que esperaram o dono entre a aprovação do plano e o fim da review, menos a aprovação do merge. Só a review completa escreve; é cumulativo, então vale o evento mais novo do card. Contagem desconhecida (corpo do PR sem a lista de paradas) vira `owner_inputs: unknown`. Em `standard` decide a review mais nova: sem a chave ou com `unknown` o card fica sem medida, nunca zero, e um card `standard` entregue sem review também (estado `delivered`, `accepted` ou `released`, ou linha `approved`). Exceção: uma review sem a chave logo depois de um evento que recebeu a chave de uma linha local mantém aquele valor quando a linha está mais perto, no tempo, dessa review do que do evento em que caiu (foi gravada um pouco antes do comentário). Nas outras trilhas vale o evento mais novo que tem a chave.
+- `stop` (0.7.0): paradas de uma rodada de comentários do PR, `{round: <n>, stops: <tipo>/<origem>[+...]}`. Tipo: `discordo`, `estrutural`, `escopo`, `mesma_pessoa`, `mesmo_trecho`; origem: `plano`, `revisao`, `comentario`, `desconhecida`. `calibration.py` soma por tipo e por origem.
 - Bug achado no ambiente de teste depois do aceite: volta o card a `in_progress` e soma `test_env_bug`. Depois de `released`: card novo `fix` ligado (`relates`) e evento no card original.
 
 ## 5. Estados
@@ -402,9 +404,19 @@ Durante a semana: `/sdd-kit:week` de novo reabre o plano (o que escorregou, mudo
 
 ### 8.3 Retro (`/sdd-kit:retro`, etapa 11)
 
+Retro de PR (0.7.0, `/sdd-kit:retro pr <n>`):
+
+- Dispara quando o PR do card é mergeado, pelo `ship` ou direto no GitHub (a vigia do `follow` percebe), antes de a sessão acabar. Em `incident`, depois de `ship --prod`.
+- Cinco seções: o que acertamos, o que o kit facilitou, o que dificultou ou deixou passar (com causa raiz e evidência), propostas para o kit, o que não deu para medir. Limite de linhas por trilha: 15 em `trivial`, 40 em `fix` e `incident`, 80 nas outras. `pr-retro.py check` confere.
+- Fica em `~/.local/share/sdd-kit/kit-lessons/pr/`, fora de qualquer repositório, porque cita projeto e card. Lição que já apareceu é marcada como repetida.
+- Cada proposta recebe um sim ou não do usuário. O kit nunca se altera sozinho.
+
+Retro de cadência:
+
 - Dispara no fim do ciclo do tracker ou, sem ciclo, no fim da semana.
 - Lê `list_cards(state=released|canceled, since=<início do período>)` e os eventos (`list_comments(marker="sdd-kit:event")`) ou o arquivo local.
-- Saída: taxa de trilha confirmada sem troca, trocas por motivo, achados bloqueantes por trilha, retrabalho, bugs pós-entrega, itens adiados abertos; proposta de ajuste de limiares; lições para os destinos da D9; revisão do modelo de domínio quando um marco fechou (14.2).
+- Lê também as retros de PR do período e lista os PRs mergeados sem retro (0.7.0).
+- Saída: paradas do acompanhamento por tipo e por origem, lições repetidas, taxa de trilha confirmada sem troca, trocas por motivo, achados bloqueantes por trilha, retrabalho, bugs pós-entrega, itens adiados abertos; proposta de ajuste de limiares; lições para os destinos da D9; revisão do modelo de domínio quando um marco fechou (14.2).
 - O per-card das trilhas só grava evento.
 
 ## 9. Sessões e independência
@@ -464,6 +476,7 @@ Tipos: `CardRef{id, url, title, kit_state}`; `Card = CardRef + {body, tool_state
 | code | `enqueue_merge` | pr, head, método | merge_sha ou `pending_timeout` (fila de merge, `merge.queue: true`) (0.5.0) |
 | code | `pr_status` | pr | {ci, mergeable, conflicts, reviews, head_sha} |
 | code | `pr_comment` / `list_pr_comments` | pr, corpo / pr | id / Comment[] |
+| code | `list_review_feedback` | pr | {id, author, created_at, body, path, line, state, kit}[]: conversa, comentários de linha e textos de review (0.7.0) |
 | code | `merge_pr` | pr, head aprovado, método (padrão `merge.method`, senão `squash`) | merge_sha; idempotente (PR já mergeado nesse head devolve o merge_sha); apaga o branch remoto (nunca de fork), nunca o local nem a worktree; erros `not_mergeable`, `ci_red` |
 | deploy | `deploy` | env (`test`, `prod`), ref | deploy_id; morto depois de `deploy.<env>.timeout_minutes` (padrão 30) → `timeout` |
 | deploy | `health` | env | {ok, detalhe} |
@@ -494,12 +507,13 @@ Tipos: `CardRef{id, url, title, kit_state}`; `Card = CardRef + {body, tool_state
 | 4 design | `read_card`, `comment` | — |
 | 5 build | `read_card`, `set_state`, `comment`, `list_comments` | — |
 | 6 pr | `find_pr_by_branch`, `open_pr`, `update_pr`, `pr_status`, `set_state` | — |
+| 5–9 follow | `list_review_feedback`, `pr_status`, `actor_permission`, `comment` | permissão ilegível: só contam os autores passados à vigia |
 | 7 review | `pr_status`, `list_pr_comments`, `pr_comment` | — |
 | 8 qa | `store_evidence`, `pr_comment`, `set_state` | — |
 | 9a/9b ship | `pr_status`, `wait_ci`, `set_pr_draft`, `merge_pr` ou `enqueue_merge`, `deploy`, `health`, `deployed_version`, `set_state`, `list_links` | sem fila: `merge_pr` |
 | status | `list_cards`, `list_comments`, `find_pr_by_branch`, `pr_status` | só-PR: PRs abertos com bloco de evento |
 | 10 accept | `read_card`, `store_evidence`, `comment`, `set_state` | — |
-| 11 retro | `list_cards`, `list_comments` | — |
+| 11 retro | `list_cards`, `list_comments`; `pr <n>`: `list_review_feedback`, `pr_status` | — |
 | flow | `read_card`, `create_card`, `link`, `comment`, `list_comments`, `set_state`, `whoami`, `actor_permission`, `ensure_label` | sem `labels`: o evento diz que falta |
 
 ### 10.4 Conformidade
@@ -660,11 +674,13 @@ Falta de requisito obrigatório: o flow diz o que falta, o comando que resolve, 
 | `/sdd-kit:design` | 4 | sdd-kit | 3 (plano curto), 10 (RFC) |
 | `/sdd-kit:build` | 5 e 5→6 | sdd-kit | 2 |
 | `/sdd-kit:pr` | 6 | sdd-kit | 2 |
+| `/sdd-kit:follow` | 5 a 9, do PR rascunho ao merge ou fechamento | sdd-kit | 0.7.0 |
 | `/sdd-kit:review` | 7 | sdd-kit | 2 (leve), 3 (completo) |
 | `/sdd-kit:qa` | 8 | sdd-kit | 3 |
 | `/sdd-kit:ship` | 9a; `--prod` 9b | sdd-kit | 2 |
 | `/sdd-kit:accept` | 10 | sdd-kit | 2 |
-| `/sdd-kit:retro` | 11 | sdd-kit | 4 |
+| `/sdd-kit:retro` | 11, cadência | sdd-kit | 4 |
+| `/sdd-kit:retro pr <n>` | 11, a cada PR mergeado | sdd-kit | 0.7.0 |
 | `/sdd-kit:investigate` | trilha `investigation` | sdd-kit | 10 |
 | `/sdd-kit:incident` | trilha `incident` | sdd-kit | 10 |
 | `/sdd-kit:domain` | artefatos de domínio (14) | sdd-kit | 8 |
@@ -849,12 +865,15 @@ sdd-kit/
       agents/pr-test-analyzer.md       # Apache-2.0
       agents/egm-*.md                  # Apache-2.0, 6 personas goldfish (0.5.0)
       agents/LICENSE-Apache-2.0
-      hooks/hooks.json                 # Stop -> stop-guard.sh; PreToolUse -> hard-gate.sh (0.5.0)
+      hooks/hooks.json                 # Stop -> stop-guard.sh; PreToolUse -> hard-gate.sh (0.5.0); SessionStart e Stop -> pr_follow.py (0.7.0)
       reference/                       # config, tracks, card-template, spec-template, glossary-format
       scripts/events.py                # único parser e escritor de eventos (0.5.0)
       scripts/ready-check.py           # card hermético (0.5.0)
       scripts/plan-check.py            # rastreio critério -> passo -> teste (0.5.0)
       scripts/run-state.sh             # estado local da execução, fora do repo (0.5.0)
+      scripts/pr_follow.py             # vigia do PR, contagem de paradas, lembretes (0.7.0)
+      scripts/record-check.py          # decisão registrada com link e trecho (0.7.0)
+      scripts/pr-retro.py              # formato da retro de PR e lições repetidas (0.7.0)
       scripts/stop-guard.sh, scripts/hard-gate.sh  # hooks (0.5.0)
       scripts/project-config.sh, domain-lint.py, calibration.py, cleanup-card-branch.sh
       adapters/none/                   # modo só-PR
