@@ -8,6 +8,10 @@
         {evento: rodada|merged|closed|erro|ja_vigiado|encerrado, comentarios, ignorados, avisos, sha}
   pr_follow.py list --repo <o/r> --pr <n>
         one read: every comment of the PR as a JSON list, the kit's own included (`kit: true`)
+  pr_follow.py session-start | stop
+        Claude Code hooks (hooks/hooks.json), hook JSON on stdin, for every session of the repo: the reminder of
+        follow-ups without a live watch and of pending retros, and one Stop block for the session that follows a
+        PR whose watch is not running. Local files only; exit 0 always, silent on any error.
 
 State: <git common dir>/sdd-kit/<card>/follow.jsonl, append only, written by `run-state.sh follow-*`
 (which load this file), and follow.beat, the heartbeat of a running watch, written here.
@@ -35,6 +39,7 @@ SHA_RE = re.compile(r"^[0-9a-f]{7,64}\Z")
 TEST_PATH_RE = re.compile(r"(^|/)(tests?|specs?|__tests__)/|(^|[/._-])(test|spec)s?[._-]", re.I)
 MARGIN = 3          # lines around an earlier fix that still count as the same stretch
 MAX_FAILURES = 10
+MAX_LISTED = 5
 
 
 class Bad(Exception):
@@ -521,6 +526,58 @@ def cmd_list(o):
     print(json.dumps(comments, ensure_ascii=False))
 
 
+# ---------------------------------------------------------------- hooks
+
+def follow_ups(common):
+    """[(card, dir, Follow)] of every card with a readable follow-up, newest first."""
+    out, top = [], os.path.join(common, "sdd-kit")
+    for card in os.listdir(top) if os.path.isdir(top) else []:
+        path = os.path.join(top, card, "follow.jsonl")
+        if not hg.CARD_RE.match(card) or not os.path.isfile(path):
+            continue
+        try:
+            follow = Follow(load(path))
+        except Bad:
+            continue
+        if follow.start:
+            out.append((card, os.path.dirname(path), follow))
+    return sorted(out, key=lambda x: x[2].start["em"], reverse=True)
+
+
+def hook_input():
+    hook, _ = hg.read_hook()
+    common = hg.common_dir(str(hook.get("cwd") or "") or None) if hook else None
+    return hook, follow_ups(common) if common else []
+
+
+def session_start():
+    _, found = hook_input()
+    out = []
+    for card, d, f in found:
+        name = f"PR {f.start['repo']}#{f.start['pr']} (card {card})"
+        if f.retro_pending:
+            out.append(f"sdd-kit: retro do {name} pendente: /sdd-kit:retro pr {f.start['pr']}; em incident, só depois "
+                       "do ship --prod.")
+        elif not f.end and not beat_alive(d):
+            out.append(f"sdd-kit: {name} sem vigia; {len(f.waiting())} comentários em espera. "
+                       f"Retome com /sdd-kit:follow {card}.")
+    if out:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                                 "additionalContext": "\n".join(out[:MAX_LISTED])}}, ensure_ascii=False))
+
+
+def stop():
+    hook, found = hook_input()
+    if not hook or hook.get("stop_hook_active") is True or not hook.get("session_id"):
+        return
+    out = [f"sdd-kit: a vigia do PR {f.start['repo']}#{f.start['pr']} parou. Rearme com `python3 "
+           f"\"{os.path.join(SCRIPTS, 'pr_follow.py')}\" watch {card}` em segundo plano, ou grave follow-end se o "
+           "usuário mandou parar." for card, d, f in found
+           if f.start["sessao"] == hook["session_id"] and not f.end and not beat_alive(d)]
+    if out:
+        print(json.dumps({"decision": "block", "reason": "\n".join(out[:MAX_LISTED])}, ensure_ascii=False))
+
+
 def usage(msg):
     print("pr_follow: " + msg, file=sys.stderr)
     sys.exit(64)
@@ -532,6 +589,13 @@ class Parser(argparse.ArgumentParser):
 
 
 def main(argv):
+    hook = {"session-start": session_start, "stop": stop}.get(argv[0]) if len(argv) == 1 else None
+    if hook:
+        try:
+            hook()
+        except Exception:  # a reminder never breaks the session it runs in
+            pass
+        return
     p = Parser(prog="pr_follow.py", allow_abbrev=False)
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=Parser)
     w = sub.add_parser("watch", allow_abbrev=False)

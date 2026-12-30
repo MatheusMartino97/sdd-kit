@@ -34,8 +34,9 @@ RESERVED = {"if", "then", "elif", "else", "fi", "do", "done", "while", "until", 
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "yash", "posh", "rbash", "busybox"}
 PRODISH = {"prod", "production", "prd", "live"}
 KIT_SANCTIONED = {"run-state.sh", "events.py", "project-config.sh", "merge-auth.py", "ready-check.py",
-                  "plan-check.py", "cleanup-card-branch.sh", "calibration.py", "domain-lint.py"}
-STATE_FILES = ("done_when.json", "counters.json", "blocked.json", "delivered.json", "stop_blocks")
+                  "plan-check.py", "cleanup-card-branch.sh", "calibration.py", "domain-lint.py", "pr_follow.py"}
+STATE_FILES = ("done_when.json", "counters.json", "blocked.json", "delivered.json", "stop_blocks",
+               "follow.jsonl", "follow.beat")
 READ_ONLY_CMDS = {"cat", "head", "tail", "less", "more", "grep", "egrep", "rg", "ls", "stat", "wc", "jq", "yq",
                   "diff", "test", "[", "sha256sum", "shasum", "md5sum", "file", "find", "realpath", "readlink",
                   "dirname", "basename", "echo", "printf", "true", "cd", "tree", "sort", "uniq", "cut", "awk"}
@@ -879,6 +880,12 @@ class Gate:
             raise Deny("`run-state.sh result` records a result without running it; use `run-state.sh verify`")
         if sub == "init" and (opts.get("--mode") or ["attended"])[-1] != "unattended":
             raise Deny("an unattended session cannot start an attended run")
+        if sub in ("follow-start", "follow-end") and any(WILD in x for x in rest):
+            raise Deny(f"`run-state.sh {sub}` with an argument computed at run time cannot be checked", "unparseable")
+        if sub == "follow-start" and "--retomar" in rest:
+            raise Deny("only the user reopens a follow-up and clears its stop counts (`--retomar`)")
+        if sub == "follow-end" and "dispensado" in (opts.get("--outcome") or []):
+            raise Deny("only the user dismisses a follow-up (`--outcome dispensado`)")
         if sub == "end":
             card = rest[0] if rest else ""
             if not CARD_RE.match(card) or ".." in card:
