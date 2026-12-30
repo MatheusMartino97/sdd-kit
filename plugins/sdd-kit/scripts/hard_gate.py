@@ -34,7 +34,8 @@ RESERVED = {"if", "then", "elif", "else", "fi", "do", "done", "while", "until", 
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "yash", "posh", "rbash", "busybox"}
 PRODISH = {"prod", "production", "prd", "live"}
 KIT_SANCTIONED = {"run-state.sh", "events.py", "project-config.sh", "merge-auth.py", "ready-check.py",
-                  "plan-check.py", "cleanup-card-branch.sh", "calibration.py", "domain-lint.py", "pr_follow.py"}
+                  "plan-check.py", "cleanup-card-branch.sh", "calibration.py", "domain-lint.py", "pr_follow.py",
+                  "record-check.py", "pr-retro.py"}
 STATE_FILES = ("done_when.json", "counters.json", "blocked.json", "delivered.json", "stop_blocks",
                "follow.jsonl", "follow.beat")
 READ_ONLY_CMDS = {"cat", "head", "tail", "less", "more", "grep", "egrep", "rg", "ls", "stat", "wc", "jq", "yq",

@@ -30,6 +30,8 @@ Head `<full head sha>`: <each gate command> -> <result line>. done_when: <each c
 <what was not run and why, plus ponytail's skipped/risk lines, `instável` checks, `não rodado` pre-PR checks>
 ## Autonomia (standard)
 <build's per-commit lines, its stop list, and its `Assumido:` lines. "nenhuma parada" only when build handed over an empty list; no list from build (another session, lost context) -> "paradas: desconhecido", never "nenhuma parada">
+## Decisões registradas
+<record-check.py table; below>
 ## Risco de merge
 <revert undoes it? what it can affect>
 <!-- sdd-kit:progress -->
@@ -41,6 +43,14 @@ Contadores: ci_red <n> · review_rounds <n> · debug_attempts <n>
 ```
 
 Every criterion row cites evidence from this head; a criterion without it sends the card back to build (converge), never into the PR as "parcial".
+
+Decisions on record, before step 4. The reviewer must find every deviation and every promised card without asking, so the PR does not go on while one is missing:
+
+   - Write the card body, the approved plan (when there is one) and the final PR body (with the existing PR's `Autonomia` section) to scratch files outside the repo. `python3 <plugin root>/scripts/record-check.py items --card <file> [--plan <file>] --pr-body <file>` lists what to answer.
+   - Compare the plan's `## Decisões` and the diff with the RFC, the card and the repo rules yourself: a deviation the list does not have is an extra answer with `id: null`. The script cannot judge this.
+   - Write one answer per item, `{id, item, tipo, link, trecho, motivo}`: `desvio` (departs from RFC, card or a repo rule) and `card` (a card was promised) need the link where it is written (RFC, card, or the package's own docs) and a literal quote from there; `nenhum` needs the reason it is neither. Never answer `nenhum` to get past a missing link.
+   - `python3 <plugin root>/scripts/record-check.py check <answers>` with the same files, `--repo <worktree>` and, for each url outside this repo, its text read through the adapter and saved: `--fonte <url>=<file>`. Exit 1 lists what is missing. Within reach (the repo's own doc, the card, a card the user already agreed to): write it, commit it when it is a file, check again. Otherwise stop and ask (unattended: `blocked: missing_requirement`).
+   - `record-check.py table <answers>` prints the `## Decisões registradas` section: put it before `## Risco de merge`, replacing the previous one. Every later push that adds a deviation or an `Assumido:` line runs this again.
 
 4. `find_pr_by_branch(branch)`: a PR exists (the draft build opened at the first commit) -> `update_pr` (title; body rebuilt from the template, keeping the existing `Autonomia` section and appending to it); none -> `open_pr(..., draft: true)`. Every later push refreshes "Como foi verificado" and the progress block with the new head SHA, and appends the new build run's commit lines and stops to the `Autonomia` section (never replace it, keeping the lines review added there) (a build run with no list -> add `paradas: desconhecido`). The PR stays a draft until `sdd-kit:flow` sees review, QA and CI green on one head and calls `set_pr_draft(pr, false)`. Then make sure the PR is followed: `sdd-kit:follow`, section 1 (already followed by this session, or `encerrado`: nothing to do).
 5. Link the PR to the card (skip with `tracker: none`) (`update_card` with the PR url in the body's link list, or the tracker's link field). Tick each criterion whose evidence row is green on this head (`update_card`, `- [ ]` -> `- [x]`; PR-only mode: in the card section).
