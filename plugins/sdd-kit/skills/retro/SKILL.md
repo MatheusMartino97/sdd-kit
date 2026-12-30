@@ -35,9 +35,9 @@ One per merged PR, written before the session ends, from what this session, the 
 ## O que não deu para medir
 ```
 
-   Key = short, lower case, with hyphens, named after the cause. Nothing in a section: `- nada`. Each stop of the follow-up is an item: its origin says whether the cause is in the plan or in the review. Two uses of the same cause weigh more than a new one: say it in the proposal.
+   Key = short, a-z, 0-9 and hyphens (no accents), named after the cause. Nothing in a section: `- nada`. Each stop of the follow-up is an item: its origin says whether the cause is in the plan or in the review. Two uses of the same cause weigh more than a new one: say it in the proposal.
 5. `python3 <plugin root>/scripts/pr-retro.py check <file> --track <track>`; exit 1: fix the lines it names. Limits: 15 lines in `trivial`, 40 in `fix` and `incident`, 80 in the others.
-6. `bash <plugin root>/scripts/run-state.sh follow-retro <card> --file <file>`.
+6. `bash <plugin root>/scripts/run-state.sh follow-retro <card> --file <file> --pr <n>`.
 7. Attended: ask each `pendente` proposal, one per message, yes or no, and write the answer in the file. A yes is not a change: the kit never changes itself; the user takes it to the kit's repository. Unattended: leave them `pendente`; the cadence retro asks.
 8. No event on the card. Report in a few lines: the file, what repeated, the proposals and their answers.
 

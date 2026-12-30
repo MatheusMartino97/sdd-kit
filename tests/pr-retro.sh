@@ -28,6 +28,9 @@ sed 's/ · evidência: .*//' "$a" > "$x"; no "no evidence" "evidência" "$x"
 sed 's/^- \[plano-sem-dono\] plano/- plano/' "$a" > "$x"; no "no key" "chave" "$x"
 sed 's/resposta: pendente/resposta: talvez/' "$a" > "$x"; no "unknown answer" "resposta" "$x"
 
+sed 's/\[plano-sem-dono\] plano/[revisão-tardia] plano/' "$a" > "$x"; no "key with an accent" "sem acento" "$x"
+sed '/^- vigia do PR/d' "$a" > "$x"; no "empty section" "O que o kit facilitou" "$x"
+
 # size: every non-empty line counts, titles included (the base has 11)
 for t in trivial:15 fix:40 incident:40 standard:80 architecture:80; do
   max=${t#*:}; retro "$tmp/size.md" "- nada" $((max - 11)); ok "at the limit of ${t%:*}" "$tmp/size.md" "${t%:*}"
@@ -45,6 +48,10 @@ retro "$b" "$ITEM · repetida: pr/h_o_r-3.md"
 printf '# Retro\n\n## 1. Rodadas demais\ntexto\n### 2. Plano sem dono\n## Outra coisa\n' > "$L/2026-01-02.md"
 retro "$b" "$ITEM · repetida: 2026-01-02.md"; ok "the mark may point to a cadence retro" "$b"
 
+# a key used before only with the mark still counts, but not against the retro the mark points to
+c="$L/pr/h_o_r-5.md"; sed 's/plano-sem-dono/rodadas/' "$b" > "$L/pr/h_o_r-2.md"; retro "$c" "${ITEM/plano-sem-dono/rodadas}"
+no "key seen only with the mark" "h_o_r-2.md" "$c"; rm "$c" "$L/pr/h_o_r-2.md"
+
 # lessons
 out=$(python3 "$pr" lessons --dir "$L")
 grep -qxF -- '- · Rodadas demais · 2026-01-02.md' <<<"$out" && grep -qxF -- '- · Plano sem dono · 2026-01-02.md' <<<"$out" || fail "lessons without a key: $out"
@@ -58,6 +65,11 @@ git init -q "$tmp/repo"; cd "$tmp/repo"
 bash "$rs" follow-start c1 --repo o/r --pr 3 --session s1 >/dev/null; f=.git/sdd-kit/c1/follow.jsonl
 for _ in 1 2; do bash "$rs" follow-end c1 --outcome merged --sha abc1234; bash "$rs" follow-retro c1 --file "$a"; done
 eq "no repeated line" "$(wc -l < "$f" | tr -d ' ')" 3
+echo '{"outcome":"closed"}' > .git/sdd-kit/c1/follow.outcome
+bash "$rs" follow-start c1 --repo o/r --pr 4 --session s1 >/dev/null
+[ ! -e .git/sdd-kit/c1/follow.outcome ] || fail "a new follow-up must drop the outcome read before"
+bash "$rs" follow-retro c1 --file "$a" --pr 3; eq "the retro of an older PR is not this one's" "$(wc -l < "$f" | tr -d ' ')" 4
+bash "$rs" follow-retro c1 --file "$a" --pr 4; eq "the retro of the followed PR" "$(wc -l < "$f" | tr -d ' ')" 5
 for c in "follow-end c2 --outcome merged" "follow-retro c2 --file $a"; do
   bash "$rs" $c 2>&1 | grep -qF 'sem acompanhamento' || fail "$c without a follow-up must say so and exit 0"; done
 [ ! -e .git/sdd-kit/c2/follow.jsonl ] || fail "nothing to record without a follow-up"

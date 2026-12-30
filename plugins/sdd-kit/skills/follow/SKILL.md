@@ -101,8 +101,8 @@ The user's answer:
 | "muda o plano" or the scope | `set_state(in_progress)` with its event, then `sdd-kit:design` (re-plan); approved again -> record as `pontual`; section 5 |
 | "deixa como está" | record the same verdict without `espera`; the code does not change |
 | `mesma_pessoa`: any (the fix is the user's) | record the round again as `entregue`, without `espera` |
-| `mesmo_trecho`: "pode enviar" | `follow-start ... --retomar`, `follow-check --diff`, push, `follow-fix`; record it again as `entregue`, and the other held items, without `espera` |
-| `mesmo_trecho`: "não" | `git revert` the local commit, never rewrite history; record as above |
+| `mesmo_trecho`: "pode enviar" | `follow-start ... --retomar`, `follow-check --diff`, push, `follow-fix`; record it again as `entregue` without `espera`, and the other held items as `pontual` without `espera`: section 5 for each now |
+| `mesmo_trecho`: "não" | `git revert` the local commit, never rewrite history; record this one and the other held items as above, and section 5 for each of those now (the watch does not return them) |
 | "volta a acompanhar" | `follow-start ... --retomar`, which clears the counts, then the watch |
 | "para de acompanhar" | `<rs> follow-end <card> --outcome dispensado`; no stage follows this PR again until the user asks |
 

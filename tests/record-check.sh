@@ -37,13 +37,31 @@ items "$tmp/pr.md" > "$tmp/items.json"
 eq "items" "$(py "$tmp/items.json" '"|".join(x["fonte"] + ":" + x["item"] for x in d)')" \
   "card:Assumido: antes do primeiro título|card:Assumido: com marcador|card:Cortado: exportar em PDF|card:O relatório anual vira card depois.|plano:Isso fica em CARD PRÓPRIO.|plano:| coluna | fica para um follow-up ||pr:Assumido: escolha feita no build"
 eq "ids are 12 hex and unique" "$(py "$tmp/items.json" 'len({x["id"] for x in d if len(x["id"]) == 12}) == len(d)')" True
+cat > "$tmp/odd.md" <<'EOM'
+#45 vira card próprio
+````
+```
+Assumido: dentro de código
+````
+~~~
+```
+Cortado: dentro de código
+~~~
+**Assumido**: dois pontos fora
+_Cortado:_ em itálico
+assumido: minúsculo
+EOM
+eq "odd forms" "$(python3 "$rc" items --card "$tmp/odd.md" | python3 -c 'import json,sys; print("|".join(x["item"] for x in json.load(sys.stdin)))')" \
+  "#45 vira card próprio|**Assumido**: dois pontos fora|_Cortado:_ em itálico|assumido: minúsculo"
 printf 'nada\n' > "$tmp/none.md"; eq "no item" "$(python3 "$rc" items --card "$tmp/none.md")" "[]"
 code=0; python3 "$rc" items --card "$tmp/nope.md" >/dev/null 2>&1 || code=$?; eq "unreadable input" "$code" 2
 
 # ---- the repo the links point to
 repo="$tmp/repo"; git init -q -b main "$repo"; mkdir -p "$repo/docs"
 printf '# RFC\nA exportação em PDF\n   fica fora desta versão, por decisão do time.\nfim\n' > "$repo/docs/rfc.md"
+printf '# Leia\numa frase da raiz do projeto\n' > "$repo/README.md"; ln -s docs/rfc.md "$repo/RFC.md"
 git -C "$repo" add .; git -C "$repo" -c user.name=t -c user.email=t@example.com commit -qm rfc
+git -C "$repo" branch feat/x
 git -C "$repo" remote add origin https://github.com/example/app.git
 printf 'rascunho não commitado, com um trecho longo\n' > "$repo/docs/solto.md"
 printf 'Card 9: relatório anual, prometido no PR 3\n' > "$tmp/card9.txt"
@@ -75,6 +93,19 @@ no() { local c=0; answers "$2"; check "${F[@]}" > "$tmp/out" 2>&1 || c=$?; eq "$
 ok "complete" pass
 ok "plain path" 'pdf["link"]="docs/rfc.md"'
 ok "blob url of this repo" 'pdf["link"]="https://github.com/Example/App/blob/main/docs/rfc.md#L2"'
+ok "branch with a slash" 'pdf["link"]="https://github.com/example/app/blob/feat/x/docs/rfc.md"'
+ok "line range" 'pdf["link"]="docs/rfc.md:1-3"'
+ok "line range with a hash" 'pdf["link"]="docs/rfc.md#L1-L3"'
+ok "symlink inside the repo" 'pdf["link"]="RFC.md"'
+no "a shorter path is another file" 'pdf.update(link="https://github.com/example/app/blob/main/packages/foo/README.md", trecho="uma frase da raiz do projeto")' "packages/foo/README.md"
+no "another text under the same id" 'pdf["item"]="outra coisa"' "outra coisa"
+no "unknown id" 'pdf["id"]="abcdefabcdef"' "abcdefabcdef"
+no "extra answer without a text" 'd[-1]["item"]=" "' "item"
+printf 'O relatório anual vira card depois.\n' > "$tmp/self.txt"; F+=(--fonte "https://tracker.example/self=$tmp/self.txt")
+no "the promise is not its own proof" 'card.update(link="https://tracker.example/self", trecho="O relatório anual vira card depois.")' "promise"
+for l in docs/solto.md https://github.com/example/app/blob/main/docs/solto.md; do
+  answers pass; code=0; check "${F[@]}" --fonte "$l=$repo/docs/solto.md" >/dev/null 2>&1 || code=$?; eq "--fonte for a file of this repo ($l)" "$code" 64; done
+answers 'pdf["id"]=[1]'; code=0; check "${F[@]}" >/dev/null 2>&1 || code=$?; eq "id of the wrong type" "$code" 2
 no "item left out" 'd.remove(pdf)' "exportar em PDF"
 no "unknown type" 'pdf["tipo"]="talvez"' "exportar em PDF"
 no "nenhum without a reason" 'none["motivo"]=" "' "antes do primeiro título"

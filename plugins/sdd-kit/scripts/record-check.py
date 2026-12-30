@@ -11,7 +11,7 @@
         answers = [{id, item, tipo: desvio|card|nenhum, link, trecho, motivo}], id null for a deviation that is
         not in `items`. nenhum needs a motivo; desvio and card need a link and a trecho (12+ characters) found
         there. A link is a path, path:line, path#L<n> or a blob url of this repo, read at HEAD, or any other url
-        whose text was saved by the adapter and given with --fonte. One line per problem, exit 1; ok: exit 0.
+        whose text was saved by the adapter and given with --fonte. An item keeps the text `items` gave it. One line per problem, exit 1; ok: exit 0.
   record-check.py table <answers.json>
         the `## Decisões registradas` section of the PR body.
 
@@ -23,9 +23,12 @@ from urllib.parse import unquote
 sys.dont_write_bytecode = True  # the plugin folder is not ours to write in
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 SECTION = "## Decisões registradas"
-NOTED = re.compile(r"\**(Assumido|Cortado):")
+NOTED = re.compile(r"[*_]*(Assumido|Cortado)[*_]*:", re.I)
+FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)$")
+TITLE = re.compile(r"#{1,6}(\s|$)")
 PROMISE = re.compile(r"\bcard (próprio|novo|separado)\b|\b(novo|vira|abrir|new) card\b|\bfollow-up\b", re.I)
 LIST_MARK = re.compile(r"^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?")
+URL = re.compile(r"\w+://")
 MIN_QUOTE = 12
 
 
@@ -36,7 +39,7 @@ def load_script(name):
     return mod
 
 
-events, plan_check = load_script("events"), load_script("plan-check")
+events = load_script("events")
 
 
 def die(msg, code=2):
@@ -59,20 +62,25 @@ def read_answers(path):
         die(f"{path} is not JSON: {e}")
     if not isinstance(data, list) or not all(isinstance(x, dict) for x in data):
         die(f"{path} must be a list of objects")
+    if not all(x.get("id") is None or isinstance(x["id"], str) for x in data):
+        die(f"{path}: id must be a text or null")
     return data
 
 
 def items(o):
     out = {}
     for source, path in (("card", o.card), ("plano", o.plan), ("pr", o.pr_body)):
-        fenced = generated = False
+        fence, generated = "", False
         for line in read(path).splitlines() if path else []:
-            if plan_check.is_fence(line):
-                fenced = not fenced
+            mark = FENCE.match(line)
+            if fence:  # closed only by the same character, at least as long, alone on the line
+                if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():
+                    fence = ""
                 continue
-            if fenced:
+            if mark:
+                fence = mark.group(1)
                 continue
-            if line.startswith("#"):
+            if TITLE.match(line):
                 generated = source == "pr" and line.strip() == SECTION
                 continue
             text = LIST_MARK.sub("", line.strip())
@@ -94,25 +102,40 @@ def origin(repo):
     return f"{m.group(1)}/{m.group(2)}".lower() if m else None
 
 
+def own_blob(link, repo):
+    """The match (repo, ref and path, line) when the link is a file page of this repo, or None."""
+    m = re.match(r"https?://([^/]+/[^/]+/[^/]+)/(?:-/)?blob/([^?#]+)(?:\?[^#]*)?(?:#L(\d+).*)?$", link)
+    return m if m and m.group(1).lower() == origin(repo) else None
+
+
+def at_head(repo, path):
+    """Text of a file at HEAD, through symlinks that stay in the repo, or None."""
+    r = subprocess.run(["git", "-C", repo, "cat-file", "--batch-check", "--follow-symlinks"],
+                       input=f"HEAD:{path}\n", capture_output=True, text=True)
+    m = re.match(r"([0-9a-f]{40,64}) blob ", r.stdout)
+    return git(repo, "cat-file", "blob", m.group(1)) if m else None
+
+
 def linked_text(link, repo, sources):
     """(text, None) of what the link points to, or (None, problem)."""
     if link in sources:
         return read(sources[link]), None
-    line = None
-    if re.match(r"\w+://", link):
-        m = re.match(r"https?://([^/]+/[^/]+/[^/]+)/(?:-/)?blob/([^?#]+)(?:\?[^#]*)?(?:#L(\d+).*)?$", link)
-        if not m or m.group(1).lower() != origin(repo):
+    if URL.match(link):
+        m = own_blob(link, repo)
+        if not m:
             return None, f"no text for {link}: read it with the adapter and pass --fonte"
         parts, line = unquote(m.group(2)).split("/"), m.group(3)
-        paths = ["/".join(parts[i:]) for i in range(1, len(parts))]  # a branch name may hold slashes
+        # the ref is one segment, or a branch this clone knows whose name holds slashes
+        paths = ["/".join(parts[i:]) for i in range(1, len(parts)) if i == 1 or any(
+            git(repo, "rev-parse", "-q", "--verify", f"{where}/{'/'.join(parts[:i])}") for where in ("refs/heads", "refs/remotes/origin"))]
     else:
-        m = re.match(r"(.+?)(?::(\d+)|#L(\d+))?$", link)
+        m = re.match(r"(.+?)(?::(\d+)(?:-\d+)?|#L(\d+)(?:-L?\d+)?)?$", link)
         paths, line = [m.group(1)], m.group(2) or m.group(3)
     for p in paths:
         clean = posixpath.normpath(p)
         if clean.startswith(("/", "..")):
             return None, f"{link} is outside the repository"
-        text = git(repo, "show", f"HEAD:{clean}") if git(repo, "cat-file", "-t", f"HEAD:{clean}") == "blob\n" else None
+        text = at_head(repo, clean)
         if text is not None:
             if line and not 1 <= int(line) <= len(text.splitlines()):
                 return None, f"{link}: the file has no line {line}"
@@ -124,9 +147,15 @@ def squash(s):
     return " ".join(s.split())
 
 
-def problem(a, repo, sources):
+def problem(a, known, repo, sources):
     kind = a.get("tipo")
     text = lambda k: a[k].strip() if isinstance(a.get(k), str) else ""
+    if not text("item"):
+        return "the answer has no item text"
+    if a.get("id") is not None and a["id"] not in known:
+        return f"id {a['id']} is not in `items`: list them again, or use null for an extra answer"
+    if a.get("id") is not None and text("item") != known[a["id"]]:
+        return f"the item is `{known[a['id']]}`: keep its text"
     if kind == "nenhum":
         return None if text("motivo") else "nenhum needs a motivo"
     if kind not in ("desvio", "card"):
@@ -136,6 +165,8 @@ def problem(a, repo, sources):
     quote = squash(text("trecho"))
     if len(quote) < MIN_QUOTE:
         return f"{kind} needs a trecho of {MIN_QUOTE} characters or more"
+    if kind == "card" and squash(text("item")) in quote:
+        return "the trecho is the promise itself: quote the card it became"
     found, why = linked_text(text("link"), repo, sources)
     if why:
         return why
@@ -148,16 +179,19 @@ def cmd_check(o):
         url, sep, path = f.rpartition("=")
         if not sep:
             die("--fonte <url>=<file>", 64)
+        if not URL.match(url) or own_blob(url, o.repo):
+            die(f"--fonte is not for a file of this repo, which is read at HEAD: {url}", 64)
         sources[url] = path
     if git(o.repo, "rev-parse", "HEAD") is None:
         die(f"{o.repo} is not a git repository with a commit")
     answers, bad = read_answers(o.answers), []
     given = {a.get("id") for a in answers}
+    known = {x["id"]: x["item"] for x in items(o)}
     for x in items(o):
         if x["id"] not in given:
             bad.append(f"{x['item']}: no answer ({x['id']}, {x['fonte']})")
     for a in answers:
-        why = problem(a, o.repo, sources)
+        why = problem(a, known, o.repo, sources)
         if why:
             bad.append(f"{a.get('item') or a.get('id')}: {why}")
     for b in bad:

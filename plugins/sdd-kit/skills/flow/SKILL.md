@@ -25,7 +25,7 @@ Orchestrate. `<plugin root>` = two directories above this skill's base directory
 ## 2. Resolve the card
 
 - `tracker: none` (PR-only mode): a card id is `pr-<n>` or a PR url; never create a ticket anywhere. A `fix` card is born as a draft PR (adapters/none).
-- Card id: `read_card`; `list_comments(marker="sdd-kit:event")` -> `events.py parse --authorized <logins>`: `state`, `resume_state`, `owner`, `plan`, `reason`, `detail`; list `ignored` to the user. Terminal (`released`, `canceled`): say so and stop. Tool state contradicts the newest event: show both, ask which holds (unattended: `blocked: needs_decision`).
+- Card id: `read_card`; `list_comments(marker="sdd-kit:event")` -> `events.py parse --authorized <logins>`: `state`, `resume_state`, `owner`, `plan`, `reason`, `detail`; list `ignored` to the user. Terminal (`released`, `canceled`): run a pending PR retro (section 4), say so and stop. Tool state contradicts the newest event: show both, ask which holds (unattended: `blocked: needs_decision`).
 - Only `track: none` events (intake, breakdown, plan-cycle): unclassified -> step 3. Label `upstream-pending` (or that line in a PR-only card): not built; point to `/sdd-kit:intake`.
 - Card with events: resume per step 4; say the stage and why.
 - Description with no card: only for a confirmed `trivial` (`sdd-kit:pr` creates the card after the code). Any other track: `create_card` (title from the description, body = description, state `captured`) once the user confirms the track.
@@ -53,7 +53,7 @@ Follow tracks.md: hard rules, proposal line, one-click confirmation. Never go be
 | `delivered` | `sdd-kit:accept` (attended); unattended: done for this run |
 | `accepted` | `sdd-kit:ship --prod` (attended) |
 
-Any row with an open PR: `sdd-kit:follow` (section 1) first, so comments left while no session was open are read before the next stage; `encerrado` -> go on without it. A round it returns between stages is handled before the next stage starts, and a comment waiting for the user (`espera: true`) stops ship until it is answered. Follow-up ended `merged` with no `retro` line in the card's `follow.jsonl`: `/sdd-kit:retro pr <n>` before the next stage (`incident`: only after the `released` event).
+Any row with an open PR: `sdd-kit:follow` (section 1) first, so comments left while no session was open are read before the next stage; `encerrado` -> go on without it; `ja_vigiado` -> another session works on this PR: say which and stop this card (unattended: next card). A round it returns between stages is handled before the next stage starts, and a comment waiting for the user (`espera: true`) stops ship until it is answered. Follow-up ended `merged` with no `retro` line after that PR's newest `inicio` in the card's `follow.jsonl`: `/sdd-kit:retro pr <n>` before the next stage (`incident`: only after the `released` event).
 
 ## 5. Run the track
 

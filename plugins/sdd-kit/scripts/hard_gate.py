@@ -866,7 +866,8 @@ class Gate:
                 raise Deny(f"`git push` to `{dst}`; an unattended run pushes only the card branch `{branch}`")
 
     def outcome_read(self, card, outcome):
-        """True when the running watch read `outcome` for the PR now followed, or ship delivered the card."""
+        """True when the running watch read `outcome` for the PR now followed, or ship delivered the card.
+        `deliver` is not checked against the PR: this stops a wrong outcome, not a session that lies twice."""
         if not CARD_RE.match(card) or ".." in card:
             return False
         d = os.path.join(self.common, "sdd-kit", card_key(card))

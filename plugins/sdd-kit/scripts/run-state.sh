@@ -61,7 +61,8 @@
 #   run-state.sh follow-fix <card> --ids <id,id> --base <sha> --head <sha>     record a pushed fix
 #   run-state.sh follow-stop <card> --kind <kind> --origin <origin>            record a stop of the newest round
 #   run-state.sh follow-end <card> --outcome <merged|closed|dispensado> [--sha <sha>]   record the outcome
-#   run-state.sh follow-retro <card> --file <retro file>                       record the PR retro
+#   run-state.sh follow-retro <card> --file <retro file> [--pr <n>]            record the PR retro; nothing when
+#                                                 <n> is not the PR followed now
 #                                                 follow-*: exit 2, nothing written, on invalid input or history.
 # Exit 64: usage error (also an invalid card or loop name).
 set -euo pipefail
@@ -633,6 +634,9 @@ def cmd_follow_start(card, rest):
         if follow.start and pf.pr_of(follow.start) == (repo, pr) and follow.start["sessao"] == sid:
             print(path)
             return
+    stale = os.path.join(os.path.dirname(path), "follow.outcome")
+    if os.path.exists(stale):  # read before this start: it no longer confirms an outcome
+        os.remove(stale)
     pf.append(path, "inicio", repo=repo, pr=pr, sessao=sid, zera=resume)
     print(path)
 
@@ -714,13 +718,15 @@ def cmd_follow_end(card, rest):
 
 
 def cmd_follow_retro(card, rest):
-    o = opts_of(rest, ("--file",))
+    o = opts_of(rest, ("--file", "--pr"))
     need_opts(o, "follow-retro", "--file")
     pf, path, follow = follow_state(card, "follow-retro")
     if not follow.start:
         print("run-state: follow-retro: sem acompanhamento", file=sys.stderr)
     elif not os.path.isfile(o["--file"]):
         die(f"follow-retro: no file {o['--file']}", 2)
+    elif o["--pr"] and o["--pr"] != str(follow.start["pr"]):
+        print(f"run-state: follow-retro: PR {o['--pr']} is not the one followed now", file=sys.stderr)
     elif not follow.of("retro", True):
         pf.append(path, "retro", arquivo=os.path.abspath(o["--file"]))
 

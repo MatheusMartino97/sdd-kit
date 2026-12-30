@@ -67,12 +67,12 @@ def files(folder):
 
 
 def lessons(folder, name):
-    """[(key or None, title, marked as repeated)] of one file."""
+    """[(key or None, title, file named by `repetida:` or None)] of one file."""
     lines = read(os.path.join(folder, name))
     if name.startswith("pr" + os.sep):
         found = [item(ln) for ln in section(lines, TROUBLE)]
-        return [(i[0], i[1], "repetida" in i[2]) for i in found if i]
-    return [(None, m.group(1).strip(), False) for m in map(OLD_LESSON.match, lines) if m]
+        return [(i[0], i[1], i[2].get("repetida")) for i in found if i]
+    return [(None, m.group(1).strip(), None) for m in map(OLD_LESSON.match, lines) if m]
 
 
 def cmd_check(o):
@@ -81,17 +81,21 @@ def cmd_check(o):
         die(f"unknown track {o.track!r}")
     lines, bad = read(o.file), []
     bad += [f"missing section `{s}`" for s in SECTIONS if s not in lines]
+    bad += [f"empty section `{s}`: write `- nada`" for s in SECTIONS if s in lines and not section(lines, s)]
     if len(lines) > limit:
         bad.append(f"{len(lines)} lines, the limit of {o.track} is {limit}")
     known = files(o.dir)
     others = [n for n in known if os.path.realpath(os.path.join(o.dir, n)) != os.path.realpath(o.file)]
-    first = {key: n for n in others for key, _, marked in lessons(o.dir, n) if key and not marked}
+    seen = [(key, n, mark) for n in others for key, _, mark in lessons(o.dir, n) if key]
+    me = os.path.relpath(os.path.realpath(o.file), os.path.realpath(o.dir))
+    first = {key: n for key, n, mark in seen if mark is not None and (key, me) not in {(k, m) for k, _, m in seen}}
+    first.update({key: n for key, n, mark in seen if mark is None})
     for ln in section(lines, TROUBLE):
         if ln in NONE:
             continue
         found = item(ln)
         if not found:
-            bad.append(f"item without a [chave]: {ln}")
+            bad.append(f"item without a [chave] (a-z, 0-9 and hyphens, sem acento): {ln}")
             continue
         key, _, fields = found
         bad += [f"[{key}] without {f}" for f in ("causa raiz", "evidência") if not fields.get(f)]
@@ -103,7 +107,7 @@ def cmd_check(o):
     for ln in section(lines, PROPOSALS):
         found = item(ln)
         if ln not in NONE and not (found and found[2].get("resposta") in ("pendente", "sim", "não")):
-            bad.append(f"proposal must be `- [<chave>] <mudança> · resposta: pendente|sim|não`: {ln}")
+            bad.append(f"proposal must be `- [<chave sem acento>] <mudança> · resposta: pendente|sim|não`: {ln}")
     print("\n".join("pr-retro: " + b for b in bad) or "ok")
     sys.exit(1 if bad else 0)
 
