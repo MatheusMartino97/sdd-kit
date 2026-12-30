@@ -138,12 +138,14 @@ head: <sha the stage finished on>
 phase: start|done
 checks: <gate results, '·'-separated, e.g. ready-check pass · goldfish card pass r1 · card <12 hex>, or plan-check pass · goldfish plan pass r1 · plan <12 hex>; the approval of a trivial/fix card carries `card <hash>`, of a standard plan `plan <hash>`>
 counters: {ci_red: <n>, review_rounds: <n>, debug_attempts: <n>}
+stop: {round: <n>, stops: <kind>/<origin>[+<kind>/<origin>...]}
+(the stops of one round of the PR follow-up, `sdd-kit:follow`; kind `discordo|estrutural|escopo|mesma_pessoa|mesmo_trecho`, origin `plano|revisao|comentario|desconhecida`; one event per round, repeating the current state)
 config: {source: file|derived, sha: <12 hex of the config file>}
 ```
 
-`events.py render --line` accepts the keys `change`, `outcome`, `approved`, `merged`, `phase`, `head`, `counters`, `config`, `verdict`, `decision`, `metric`, `cards`; any other key is refused.
+`events.py render --line` accepts the keys `change`, `outcome`, `approved`, `merged`, `phase`, `head`, `counters`, `config`, `verdict`, `decision`, `metric`, `cards`, `stop`; any other key is refused.
 
-No free text except the one `detail:` line of a `blocked` event, no person names. The marker line and the first line (kit, cmd, state, track, proposed, confirmed) always go on the card: resume and `list_comments(marker)` depend on them. `owner`, `blocked_from`, `reason`, `detail`, `merged` and `counters` lines also always go on the card. `calibration: local` -> the `change`, `outcome` and `approved` lines go to `~/.local/share/sdd-kit/calibration/<repo name>.jsonl` (one JSON line per event) instead of the card. `calibration: off` -> drop `change` and `outcome`.
+No free text except the one `detail:` line of a `blocked` event, no person names. The marker line and the first line (kit, cmd, state, track, proposed, confirmed) always go on the card: resume and `list_comments(marker)` depend on them. `owner`, `blocked_from`, `reason`, `detail`, `merged`, `counters` and `stop` lines also always go on the card. `calibration: local` -> the `change`, `outcome` and `approved` lines go to `~/.local/share/sdd-kit/calibration/<repo name>.jsonl` (one JSON line per event) instead of the card. `calibration: off` -> drop `change` and `outcome`.
 
 Docs (upstream) use the same block through `doc_comment`. First line: `kit: <v> · cmd: <cmd> · state: <doc state> · type: <type>`. Optional lines: `verdict: DONE|DONE_WITH_CONCERNS|BLOCKED|NEEDS_CONTEXT`, `decision: {to: go|parked|killed, reason: value|evidence|appetite|timing|capacity|out_of_scope|other}`, `metric: {moved: yes|no}`, `cards: <n>`. Doc state truth and mapping follow the card rule through `upstream.states` (user `ideas`: identity mapping). Optional-key collapse: `intake`, `discovering`, `shaped` -> `triaged`; `duplicate` -> `killed`; `broken_down`, `measured` -> `go`.
 

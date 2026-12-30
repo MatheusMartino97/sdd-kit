@@ -24,8 +24,6 @@ import argparse, importlib.util, json, os, re, signal, subprocess, sys, time
 from datetime import datetime, timezone
 
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
-KINDS = ("discordo", "estrutural", "escopo", "mesma_pessoa", "mesmo_trecho")
-ORIGINS = ("plano", "revisao", "comentario", "desconhecida")
 SAFETY_NET = ("mesma_pessoa", "mesmo_trecho")
 VERDICTS = ("discordo", "estrutural", "pontual", "sem_pedido", "entregue")
 NEEDS_CAUSE = ("discordo", "estrutural", "pontual")
@@ -59,6 +57,7 @@ def load_script(name):
 
 hg = load_script("hard_gate")
 events = load_script("events")
+KINDS, ORIGINS = events.STOP_KINDS, events.STOP_ORIGINS
 
 
 def now():

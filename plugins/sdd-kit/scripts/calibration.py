@@ -17,6 +17,8 @@ stderr and never stop the run. Stdlib only.
 import argparse, json, re, statistics, sys
 from datetime import datetime
 
+from events import STOP_RE
+
 MARK = "<!-- sdd-kit:event v1 -->"
 FIRST = re.compile(r"kit: (?P<kit>\S+) · cmd: (?P<cmd>.+?) · state: (?P<state>\S+) · track: (?P<track>\S+) · proposed: (?P<proposed>\S+) · confirmed: (?P<confirmed>\S+)")
 KV = re.compile(r"(\w+): ([^,}]+)")
@@ -86,6 +88,12 @@ def events_from_comments(cards, stats):
                         ev["outcome"] = clean_outcome(parse_map(ln), where)
                     elif ln.startswith("approved:"):
                         ev["approved"] = ln.split(":", 1)[1].strip()
+                    elif ln.startswith("stop:"):
+                        m = STOP_RE.fullmatch(ln.split(":", 1)[1].strip())
+                        if m:
+                            ev["stops"] = [s.split("/") for s in m.group(1).split("+")]
+                        else:
+                            warn(f"{where}: invalid stop line, not counted")
                 out.append(ev)
     return out
 
@@ -159,6 +167,7 @@ def summarize(events, stats):
         by_card.setdefault(e["card"], []).append(e)
     cards, changed, mid_work, unclassified, reasons = 0, 0, 0, 0, {}
     blockers, rework, bugs, lead = {}, 0, 0, {}
+    stops_by_kind, stops_by_origin = {}, {}  # stops of the PR follow-up
     unmeasured = {}  # track -> cards whose newest review has owner_inputs unknown, invalid or missing, or shipped standard cards with no review
     owner_inputs = {}  # track -> per-card value, only cards with an owner_inputs key (unknown is not zero)
     for card, evs in by_card.items():
@@ -187,6 +196,9 @@ def summarize(events, stats):
             blockers[track] = blockers.get(track, 0) + o.get("review_blocker", 0)
             rework += o.get("rework", 0)
             bugs += o.get("test_env_bug", 0)
+            for kind, origin in e.get("stops") or []:
+                stops_by_kind[kind] = stops_by_kind.get(kind, 0) + 1
+                stops_by_origin[origin] = stops_by_origin.get(origin, 0) + 1
         mid_work += moved
         # cumulative since plan approval: the newest review event (or event carrying the key) wins;
         # in standard, where the full review must write it, a newest review without the key is unknown, never an older count
@@ -228,6 +240,8 @@ def summarize(events, stats):
         "rework": rework,
         "test_env_bugs": bugs,
         "bug_rate_pct": pct(bugs),
+        "follow_stops_by_kind": stops_by_kind,
+        "follow_stops_by_origin": stops_by_origin,
         "median_lead_time_hours_by_track": {t: round(statistics.median(v), 1) for t, v in lead.items()},
         "owner_inputs_by_track": {t: sum(v) for t, v in owner_inputs.items()},
         "median_owner_inputs_by_track": {t: statistics.median(v) for t, v in owner_inputs.items()},
