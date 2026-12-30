@@ -53,6 +53,8 @@ Follow tracks.md: hard rules, proposal line, one-click confirmation. Never go be
 | `delivered` | `sdd-kit:accept` (attended); unattended: done for this run |
 | `accepted` | `sdd-kit:ship --prod` (attended) |
 
+Any row with an open PR: `sdd-kit:follow` (section 1) first, so comments left while no session was open are read before the next stage; `encerrado` -> go on without it. A round it returns between stages is handled before the next stage starts, and a comment waiting for the user (`espera: true`) stops ship until it is answered.
+
 ## 5. Run the track
 
 Post-incident review card (body line `sdd-kit:reviews <pr url>`): run only `sdd-kit:review <card>` (its post-incident mode); no other stage.

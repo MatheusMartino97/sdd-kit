@@ -49,7 +49,8 @@ Unattended run (user `autonomy: unattended`): every stop above also appends one 
 | code | `wait_ci` | pr, head, minutes | `green`, `red`, `none` or `pending_timeout` (see CI wait) |
 | code | `enqueue_merge` | pr, head, method | merge_sha, or `pending_timeout`; errors `not_mergeable`, `ci_red`, `capability_missing` |
 | code | `pr_status` | pr | {ci, mergeable, conflicts, reviews, head_sha} |
-| code | `pr_comment` / `list_pr_comments` | pr, body / pr | id / Comment[] |
+| code | `pr_comment` / `list_pr_comments` | pr, body / pr | id / Comment[]. The body of every kit note starts with the line `<!-- sdd-kit:note -->`, so the PR follow-up does not read it as a reviewer comment; except a non-owner's proposal (tracks.md, Owner), which is a request to handle |
+| code | `list_review_feedback` | pr | {id, author, created_at, body, path, line, state, kit}[], oldest first: conversation, line comments and review texts. `id` = `issue:<n>`, `line:<n>` or `review:<n>`; `kit` = written by the kit; an empty review counts only when it requests changes |
 | code | `merge_pr` | pr, head (approved SHA), method (default `merge.method`, else `squash`) | merge_sha (the remote head branch is deleted; local refs and worktrees are never touched). Idempotent: a PR already merged with head = `head` returns its merge_sha as success; merged at another head -> `conflict`. Errors `not_mergeable`, `ci_red` |
 | deploy | `deploy` | env (`test`, `prod`), ref | deploy_id; killed after `deploy.<env>.timeout_minutes` (default 30) -> `timeout` |
 | deploy | `health` | env | {ok, detail} |
