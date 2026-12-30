@@ -32,7 +32,7 @@ import json, sys
 from datetime import datetime, timedelta, timezone
 c, ago, poll, pid = sys.argv[1:]
 at = (datetime.now(timezone.utc) - timedelta(minutes=int(ago))).isoformat()
-json.dump({"sessao": "s1", "pid": int(pid), "em": at, "poll": int(poll)}, open(f".git/sdd-kit/{c}/follow.beat", "w"))
+json.dump({"sessao": "s1", "repo": "o/r", "pr": 7, "pid": int(pid), "em": at, "poll": int(poll)}, open(f".git/sdd-kit/{c}/follow.beat", "w"))
 PY
 }
 

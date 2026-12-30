@@ -172,6 +172,14 @@ start tst 7 >/dev/null; b=$(git rev-parse HEAD); echo case1 >> tests/t.sh; git c
 b=$(git rev-parse HEAD); echo case2 >> tests/t.sh; git commit -qam c2; eq "a test appended" "$(chk tst "$b")" segue
 sed -i.bak 's/case1/case1b/' tests/t.sh; rm -f tests/t.sh.bak; git commit -qam c3; eq "a fixed test edited" "$(chk tst "$b")" "para mesmo_trecho tests/t.sh:6"
 
+# the user's git config does not change the answer
+seq 1 60 > c.txt; mkdir -p sub; git add c.txt; git commit -qm c
+start cfg 7 >/dev/null; b=$(git rev-parse HEAD); sed -i.bak '10s/.*/x/;30s/.*/x/' c.txt; rm -f c.txt.bak; git commit -qam f; fix cfg issue:1 "$b"
+b=$(git rev-parse HEAD); sed -i.bak '20s/.*/y/' c.txt; rm -f c.txt.bak; git commit -qam g
+git config diff.interHunkContext 25; eq "interHunkContext" "$(chk cfg "$b")" segue; git config --unset diff.interHunkContext
+b=$(git rev-parse HEAD); sed -i.bak '10s/.*/z/' c.txt; rm -f c.txt.bak; git commit -qam h; git config diff.relative true
+eq "diff.relative" "$(cd sub && chk cfg "$b")" "para mesmo_trecho c.txt:10"; git config --unset diff.relative
+
 # ---- a second PR of the same card starts from zero; fim in force
 start hunk 8 >/dev/null; b=$(git rev-parse HEAD); edit '22s/.*/pr 8/' pr8
 eq "second PR has no count" "$(chk hunk "$b")" segue
@@ -194,6 +202,40 @@ eq "a running watch sees the end" "$(jq_ 'd["evento"]' < "$tmp/w")" encerrado
 start beat 7 --retomar >/dev/null; pull 7 closed null null
 printf '{"sessao":"s0","pid":999999999,"em":"%s","poll":60}' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$bt"
 eq "dead process does not block" "$(watch beat | jq_ 'd["evento"]')" closed
+
+# another PR of the same card: its live heartbeat does not hold this one, and its lines are not inherited
+reset 8; for k in "issues_7_comments" "pulls_7_comments" "pulls_7_reviews"; do echo '[]' > "$FAKE_GH/${B}_$k.json"; done
+start two 7 >/dev/null; start two 8 >/dev/null; issue 8 <<<"[[1,\"ana\",\"$T0\",\"a\"]]"
+python3 - "$$" <<'PY'
+import json, sys
+from datetime import datetime, timezone
+json.dump({"sessao": "s1", "repo": "o/r", "pr": 7, "pid": int(sys.argv[1]), "em": datetime.now(timezone.utc).isoformat(), "poll": 60},
+          open(".git/sdd-kit/two/follow.beat", "w"))
+PY
+eq "a watch of another PR does not block" "$(watch two | jq_ 'd["evento"]')" rodada
+rnd two <<<"{\"comentarios\":[$(C issue:1 ana $T0 true entregue)]}" >/dev/null; bash "$rs" follow-stop two --kind mesma_pessoa --origin plano
+bash "$rs" follow-end two --outcome merged
+pull 7 open null null; issue 7 <<<"[[2,\"ana\",\"$T0\",\"b\"]]"
+start two 7 >/dev/null; eq "back to the first PR" "$(watch two | jq_ 'd["evento"] + " " + d["comentarios"][0]["id"]')" "rodada issue:2"
+eq "a PR that ended stays ended" "$(start two 8)" "encerrado merged"
+eq "the repository name ignores case" "$(bash "$rs" follow-start two --repo O/R --pr 8 --session s1)" "encerrado merged"
+
+# a watch replaced by another one leaves without returning the round
+reset 7; start dup 7 >/dev/null; timeout 60 python3 "$pf" watch dup --poll 1 --quiet 0 > "$tmp/w3" & wp=$!
+sleep 0.9; sleep 60 & sp=$!
+python3 - "$sp" <<'PY'
+import json, sys
+from datetime import datetime, timezone
+json.dump({"sessao": "s2", "repo": "o/r", "pr": 7, "pid": int(sys.argv[1]), "em": datetime.now(timezone.utc).isoformat(), "poll": 60},
+          open(".git/sdd-kit/dup/follow.beat", "w"))
+PY
+issue 7 <<<"[[1,\"ana\",\"$T0\",\"a\"]]"; wait "$wp"; kill "$sp"
+eq "replaced watch" "$(jq_ 'd["evento"]' < "$tmp/w3")" ja_vigiado
+
+# the account is unreadable: a comment that looks like a kit note is shown, never dropped
+reset 7; start nome 7 >/dev/null; rm "$FAKE_GH/user.json"; echo 'gh: Forbidden (HTTP 403)' > "$FAKE_GH/user.err"
+issue 7 <<<"[[1,\"ana\",\"$T0\",\"sdd-kit:approved was too early, revert x\"],[2,\"bia\",\"$T0\",\"b\"]]"; r=$(watch nome)
+eq "account unreadable" "$(jq_ 'd["comentarios"][0]["id"] + " " + d["ignorados"][0]["id"] + " " + str(len(d["avisos"]))' <<<"$r")" "issue:2 issue:1 1"
 
 # ---- the watch outlives the folder it was started in
 reset 7; start gone 7 >/dev/null; git worktree add -q "$tmp/wt" -b wt
@@ -221,4 +263,6 @@ for c in "follow-start bad --repo o/r --pr 7 --session s2" "follow-end bad --out
   eq "broken history: $c" "$(rc bash "$rs" $c)" 2; done
 err=$(python3 "$pf" watch bad 2>&1 || true); grep -q 'line 2' <<<"$err" || fail "broken history not named: $err"
 eq "watch on broken history" "$(rc python3 "$pf" watch bad)" 2
+start mal 7 >/dev/null; echo "{\"tipo\":\"rodada\",\"em\":\"$T0\",\"n\":1,\"comentarios\":[{}]}" >> .git/sdd-kit/mal/follow.jsonl
+eq "malformed comment in the history" "$(rc python3 "$pf" watch mal) $(rc bash "$rs" follow-end mal --outcome closed)" "2 2"
 echo "pr-follow: green"

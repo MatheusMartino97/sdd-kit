@@ -87,7 +87,9 @@ def load(path):
             o = json.loads(text)
             need = REQUIRED[o["tipo"]]
             ok = hg.parse_ts(o["em"]) is not None and all(isinstance(o[k], t) for k, t in need.items())
-        except (ValueError, KeyError, TypeError):
+            if o["tipo"] == "rodada":
+                check_round(o)
+        except (ValueError, KeyError, TypeError, Bad):
             ok = False
         if not ok:
             raise Bad(f"{path}: line {i} is not a valid follow-up line")
@@ -101,17 +103,25 @@ def append(path, tipo, **fields):
         f.write(json.dumps({"tipo": tipo, "em": stamp(), **fields}, ensure_ascii=True) + "\n")
 
 
-class Follow:
-    """The follow-up of the card's current PR: the one of the newest `inicio`."""
+def pr_of(x):
+    return (x["repo"].lower(), x["pr"])
 
-    def __init__(self, lines):
-        starts = [x for x in lines if x["tipo"] == "inicio"]
-        self.start = starts[-1] if starts else None
-        self.lines = []
-        if self.start:
-            first = next(i for i, x in enumerate(lines) if x["tipo"] == "inicio" and x["pr"] == self.start["pr"]
-                         and x["repo"] == self.start["repo"])
-            self.lines = lines[first:]
+
+class Follow:
+    """The follow-up of one PR of the card: `pr` = (repo, number), by default the one of the newest `inicio`.
+    `lines` holds only what was written while that PR was the current one."""
+
+    def __init__(self, lines, pr=None):
+        self.history, self.start, self.lines = lines, None, []
+        pr = pr or next((pr_of(x) for x in reversed(lines) if x["tipo"] == "inicio"), None)
+        current = None
+        for x in lines:
+            if x["tipo"] == "inicio":
+                current = pr_of(x)
+                if current == pr:
+                    self.start = x
+            if current == pr and pr:
+                self.lines.append(x)
         resets = [i for i, x in enumerate(self.lines) if x.get("zera")]
         self.window = self.lines[resets[-1]:] if resets else self.lines  # what counts, ends and retros look at
 
@@ -196,8 +206,8 @@ def read_batch(path):
     return [check_comment(c, False) for c in data]
 
 
-def read_round(path):
-    data = read_json(path)
+def check_round(data):
+    """(comments, ignored) of a round, checked."""
     if not isinstance(data, dict) or not isinstance(data.get("comentarios"), list) \
             or not isinstance(data.get("ignorados") or [], list):
         raise Bad("the round must be {comentarios: [...], ignorados: [...]}")
@@ -207,6 +217,10 @@ def read_round(path):
             raise Bad("each ignored comment needs its id")
         ignored.append({"id": c["id"], "autor": str(c.get("autor") or c.get("author") or "")})
     return [check_comment(c, True) for c in data["comentarios"]], ignored
+
+
+def read_round(path):
+    return check_round(read_json(path))
 
 
 # ---------------------------------------------------------------- stop rules
@@ -239,7 +253,7 @@ def commit(rev):
 def diff(a, b):
     """[(old path, new path, [(old start, old count, new start, new count)])] of a..b, renames followed.
     A path is None on the side where the file does not exist."""
-    names, raw = [], git("diff", "--name-status", "-z", "-M", a, b).split("\0")
+    names, raw = [], git("diff", "--name-status", "--no-relative", "-z", "-M", a, b).split("\0")
     i = 0
     while i < len(raw) and raw[i]:
         kind = raw[i][0]
@@ -252,7 +266,8 @@ def diff(a, b):
     out = []
     for old, new in names:
         paths = [":(top,literal)" + p for p in dict.fromkeys((old, new)) if p]
-        text = git("diff", "--unified=0", "-M", "--no-color", "--no-ext-diff", a, b, "--", *paths)
+        text = git("diff", "--unified=0", "--inter-hunk-context=0", "--no-relative", "-M", "--no-color", "--no-ext-diff",
+                   "--no-textconv", a, b, "--", *paths)
         hunks = [tuple(int(g) if g is not None else 1 for g in m.groups()) for m in
                  re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", text, re.M)]
         out.append((old, new, hunks))
@@ -377,10 +392,8 @@ def fetch_access(repo, login=None):
     return p.get("role_name") in ("admin", "maintain", "write") or p.get("permission") in ("admin", "write")
 
 
-def is_kit(c, me):
-    """A note the kit wrote: from this account, with a kit marker at the start of an unquoted line."""
-    if me and c["author"].lower() != me.lower():
-        return False
+def has_kit_marker(c):
+    """A kit marker at the start of an unquoted line; the kit wrote it when the author is this account."""
     return any(l.startswith("<!-- sdd-kit:") or l in ("sdd-kit:event v1", "sdd-kit:plan v1")
                or re.match(r"sdd-kit:(approved|plan-approved|risco-aceito)(\s|$)", l)
                for l in events.live_lines(c["body"]))
@@ -397,12 +410,17 @@ class Reader:
         comments, outcome, sha = fetch_github(self.repo, self.pr)
         if self.me is None:
             self.me = fetch_access(self.repo)
+            if not self.me:
+                self.notes.append("this account is unreadable (403): comments with a kit marker are listed as ignored")
         for c in comments:
-            c["kit"] = is_kit(c, self.me)
+            c["kit"] = bool(self.me) and c["author"].lower() == self.me.lower() and has_kit_marker(c)
         return comments, outcome, sha
 
-    def counts(self, author):
+    def counts(self, c):
+        author = c["author"]
         key = author.lower()
+        if not self.me and has_kit_marker(c):
+            return False
         if self.me and key == self.me.lower():
             return True
         if key not in self.access:
@@ -423,26 +441,29 @@ def card_dir(common, card):
     return os.path.join(common, "sdd-kit", hg.card_key(card))
 
 
-def beat_alive(d):
-    """The heartbeat of a running watch of this card, or None."""
+def beat_alive(d, start):
+    """The heartbeat of a running watch of the PR of `start`, or None."""
     try:
         with open(os.path.join(d, "follow.beat"), encoding="utf-8") as f:
             b = json.load(f)
         if (now() - hg.parse_ts(b["em"])).total_seconds() >= 3 * float(b["poll"]):
             return None
+        if pr_of(b) != pr_of(start):
+            return None
         os.kill(int(b["pid"]), 0)
     except PermissionError:
         return b  # the process exists, under another user
-    except (OSError, ValueError, KeyError, TypeError, OverflowError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
         return None
     return b
 
 
-def write_beat(d, session, poll):
+def write_beat(d, start, poll):
     path = os.path.join(d, "follow.beat")
     tmp = f"{path}.{os.getpid()}"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"sessao": session, "pid": os.getpid(), "em": now().isoformat(), "poll": poll}, f)
+        json.dump({"sessao": start["sessao"], "repo": start["repo"], "pr": start["pr"], "pid": os.getpid(), "em": now().isoformat(),
+                   "poll": poll}, f)
     os.replace(tmp, path)
 
 
@@ -473,27 +494,35 @@ def cmd_watch(o):
         raise Bad(f"no follow-up for {o.card}: run `run-state.sh follow-start` first")
     if follow.end:
         return say("encerrado", avisos=[follow.end])
-    alive = beat_alive(d)
-    if alive:
-        return say("ja_vigiado", avisos=[alive.get("sessao") or "?"])
+
+    def replaced():
+        b = beat_alive(d, follow.start)
+        return b if b and b["pid"] != os.getpid() else None
+
+    other = replaced()
+    if other:
+        return say("ja_vigiado", avisos=[other.get("sessao") or "?"])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     start = follow.start
     reader = Reader(start["repo"], start["pr"], [a.strip() for a in o.authors.split(",") if a.strip()])
     failures, first_seen = 0, None
     try:
         while True:
-            write_beat(d, start["sessao"], o.poll)
             follow = Follow(load(path))
             if follow.end:
                 return say("encerrado", avisos=[follow.end])
-            if (follow.start["repo"], follow.start["pr"]) != (start["repo"], start["pr"]):
+            if pr_of(follow.start) != pr_of(start):
                 return say("encerrado", avisos=["another PR of this card is followed now"])
+            other = replaced()  # this process slept past its heartbeat, or both started at once
+            if other:
+                return say("ja_vigiado", avisos=[other.get("sessao") or "?"])
+            write_beat(d, start, o.poll)
             try:
                 comments, outcome, sha = reader.read()
                 handled, shown = follow.handled(), follow.shown_ignored()
                 new = [] if follow.only_outcome else [c for c in comments if not c["kit"] and c["id"] not in handled]
-                pending = [c for c in new if reader.counts(c["author"])]
-                ignored = [c for c in new if not reader.counts(c["author"]) and c["id"] not in shown]
+                pending = [c for c in new if reader.counts(c)]
+                ignored = [c for c in new if not reader.counts(c) and c["id"] not in shown]
                 failures = 0
             except Unreachable as e:
                 failures += 1
@@ -507,6 +536,9 @@ def cmd_watch(o):
                 first_seen = first_seen or time.monotonic()
                 newest = max((hg.parse_ts(c["created_at"]) or now() for c in pending))
                 if (now() - newest).total_seconds() >= o.quiet or time.monotonic() - first_seen >= o.max_wait:
+                    other = replaced()
+                    if other:
+                        return say("ja_vigiado", avisos=[other.get("sessao") or "?"])
                     return say("rodada", pending, ignored, reader.notes, sha)
             else:
                 first_seen = None
@@ -557,7 +589,7 @@ def session_start():
         if f.retro_pending:
             out.append(f"sdd-kit: retro do {name} pendente: /sdd-kit:retro pr {f.start['pr']}; em incident, só depois "
                        "do ship --prod.")
-        elif not f.end and not beat_alive(d):
+        elif not f.end and not beat_alive(d, f.start):
             out.append(f"sdd-kit: {name} sem vigia; {len(f.waiting())} comentários em espera. "
                        f"Retome com /sdd-kit:follow {card}.")
     if out:
@@ -572,7 +604,7 @@ def stop():
     out = [f"sdd-kit: a vigia do PR {f.start['repo']}#{f.start['pr']} parou. Rearme com `python3 "
            f"\"{os.path.join(SCRIPTS, 'pr_follow.py')}\" watch {card}` em segundo plano, ou grave follow-end se o "
            "usuário mandou parar." for card, d, f in found
-           if f.start["sessao"] == hook["session_id"] and not f.end and not beat_alive(d)]
+           if f.start["sessao"] == hook["session_id"] and not f.end and not beat_alive(d, f.start)]
     if out:
         print(json.dumps({"decision": "block", "reason": "\n".join(out[:MAX_LISTED])}, ensure_ascii=False))
 

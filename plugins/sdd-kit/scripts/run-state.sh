@@ -619,13 +619,13 @@ def cmd_follow_start(card, rest):
     pf, path, follow = follow_state(card, "follow-start")
     if not pf.REPO_RE.match(o["--repo"]) or not re.fullmatch(r"[1-9]\d*", o["--pr"]):
         die("follow-start: --repo <owner/name> and --pr <number>")
-    repo, pr, cur = o["--repo"], int(o["--pr"]), follow.start
-    same_pr = cur and (cur["repo"], cur["pr"]) == (repo, pr)
-    if same_pr and not resume:
-        if follow.end:
-            print(f"encerrado {follow.end}")
+    repo, pr = o["--repo"].lower(), int(o["--pr"])
+    if not resume:
+        asked = pf.Follow(follow.history, (repo, pr))
+        if asked.end:
+            print(f"encerrado {asked.end}")
             return
-        if cur["sessao"] == sid:
+        if follow.start and pf.pr_of(follow.start) == (repo, pr) and follow.start["sessao"] == sid:
             print(path)
             return
     pf.append(path, "inicio", repo=repo, pr=pr, sessao=sid, zera=resume)
