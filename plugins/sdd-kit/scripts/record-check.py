@@ -20,6 +20,7 @@ Exit 2: unreadable input; 64: usage. No network. Stdlib only.
 import argparse, importlib.util, json, os, posixpath, re, subprocess, sys
 from urllib.parse import unquote
 
+sys.dont_write_bytecode = True  # the plugin folder is not ours to write in
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 SECTION = "## Decisões registradas"
 NOTED = re.compile(r"\**(Assumido|Cortado):")

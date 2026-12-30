@@ -107,6 +107,6 @@ The user's answer:
 ## 7. Outcome
 
 - `closed`: `<rs> follow-end <card> --outcome closed`. No event; say it to the user.
-- `merged`: `<rs> follow-end <card> --outcome merged --sha <sha>`. Comments that came with it were never handled: show them to the user.
+- `merged`: `<rs> follow-end <card> --outcome merged --sha <sha>`. Comments that came with it were never handled: show them to the user. Then `/sdd-kit:retro pr <n>` (skill `sdd-kit:retro`), before this session ends; when `sdd-kit:ship` already wrote it, that skill finds the file and does not redo it. Track `incident`: only the `follow-end`; the retro waits for `ship --prod`, so it never delays the deploy that restores the service.
 
 Report: the round, one verdict line per comment with its evidence, fixes with SHA and gate result, stops waiting for the user, and whether the watch is running.

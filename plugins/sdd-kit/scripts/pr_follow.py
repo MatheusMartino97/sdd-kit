@@ -23,6 +23,7 @@ Every `gh` call is in fetch_github and fetch_access. Stdlib only.
 import argparse, importlib.util, json, os, re, signal, subprocess, sys, time
 from datetime import datetime, timezone
 
+sys.dont_write_bytecode = True  # the plugin folder is not ours to write in
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 SAFETY_NET = ("mesma_pessoa", "mesmo_trecho")
 VERDICTS = ("discordo", "estrutural", "pontual", "sem_pedido", "entregue")

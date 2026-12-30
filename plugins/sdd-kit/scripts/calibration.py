@@ -17,6 +17,7 @@ stderr and never stop the run. Stdlib only.
 import argparse, json, re, statistics, sys
 from datetime import datetime
 
+sys.dont_write_bytecode = True  # the plugin folder is not ours to write in
 from events import STOP_RE
 
 MARK = "<!-- sdd-kit:event v1 -->"
