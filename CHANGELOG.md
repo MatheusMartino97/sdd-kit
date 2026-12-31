@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- PR follow-up, from the draft to merge or close: `/sdd-kit:follow` with `pr_follow.py watch`, which runs in the background, waits until the reviewers stop writing and returns one round of comments. Each comment gets a verdict before any change: `discordo` (the user is called with the proof and a ready answer; the kit never answers the reviewer), `estrutural` (stop, root cause, three paths and one recommendation) or `pontual` (fixed at the cause). A request that changes scope, contract, stored data or security always goes to the user. Safety net counted by script: the same person again after a fix, or a second fix on the same stretch, stops the fixes. State in `follow.jsonl` (`run-state.sh follow-*`); a SessionStart reminder and a Stop guard keep the watch alive in plain Claude Code, no app needed.
+- Stops are data: new event key `stop: {round, stops}` with kind and origin (`plano`, `revisao`, `comentario`, `desconhecida`); `calibration.py` reports `follow_stops_by_kind` and `follow_stops_by_origin`.
+- Decisions on record before the PR goes on: `record-check.py` lists every `Assumido:`, `Cortado:` and promised card in the card, plan and PR body, and refuses a deviation or a card without a link and a literal quote found there. The PR body gains `## Decisões registradas`.
+- PR retro: `/sdd-kit:retro pr <n>` after each merge, by `ship` or straight on GitHub (`incident`: after production). Five sections, line limit per track, root cause and evidence per item, repeated lessons marked, kit changes proposed one by one. `pr-retro.py` checks it; the file stays in `~/.local/share/sdd-kit/kit-lessons/pr/`. The cadence retro reads them.
+- Adapters: `list_review_feedback`; every kit note on a PR starts with `<!-- sdd-kit:note -->`. Hard gate: unattended sessions cannot dismiss or restart a follow-up, nor record an outcome that neither the watch nor `ship` confirmed.
+
 ## 0.6.0
 
 - One stop rule for every autonomous review loop (full and light review, the per-commit review and the security checks of build, QA, goldfish, the RFC review of design): `review-loop.py decide` over an append-only history of rounds prints `convergiu`, `churn`, `teto` or `continua`. Converges after 2 consecutive clean rounds (`--limpas 1` for the goldfish presets card, plan and breakdown), at most 3 extra rounds; a clean round is judged before the fixes, with every expected reviewer run; churn is a new blocker or major sitting on a fix of the previous round. `run-state.sh loop-add`, `loop-next` and `loop-decide` keep the history in the card's run directory (the only path the hard gate allows there) and archive it when a loop ends. A `minor` never opens a round.

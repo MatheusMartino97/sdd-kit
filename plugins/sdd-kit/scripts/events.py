@@ -56,7 +56,11 @@ BLOCKED_REASONS = ["hard_gate", "retry_budget", "spec_contradiction", "missing_r
 CANCEL_REASONS = ["size", "risk_area", "unknown", "scope_change", "user_choice", "moved_upstream",
                   "children_canceled"]
 EXTRA_KEYS = ["change", "outcome", "approved", "merged", "phase", "head", "counters", "config",
-              "verdict", "decision", "metric", "cards"]
+              "verdict", "decision", "metric", "cards", "stop"]
+STOP_KINDS = ("discordo", "estrutural", "escopo", "mesma_pessoa", "mesmo_trecho")
+STOP_ORIGINS = ("plano", "revisao", "comentario", "desconhecida")
+_STOP = "(?:%s)/(?:%s)" % ("|".join(STOP_KINDS), "|".join(STOP_ORIGINS))
+STOP_RE = re.compile(r"\{round: [1-9]\d*, stops: (%s(?:\+%s)*)\}" % (_STOP, _STOP))
 TRACK_KEYS = ["track", "proposed", "confirmed"]
 DETAIL_MAX = 200
 HEX = re.compile(r"^[0-9a-f]{7,64}$")
@@ -357,6 +361,9 @@ def render(a):
             raise Bad("--line key must be one of " + "|".join(EXTRA_KEYS))
         if k in seen:
             raise Bad("--line %s given twice" % k)
+        if k == "stop" and not STOP_RE.fullmatch(v.strip()):
+            raise Bad("stop must be {round: <n>, stops: <kind>/<origin>[+<kind>/<origin>...]}, kind %s, origin %s"
+                      % ("|".join(STOP_KINDS), "|".join(STOP_ORIGINS)))
         seen.add(k)
         lines.append("%s: %s" % (k, one_line(k, v)))
     return "\n".join(lines) + "\n"

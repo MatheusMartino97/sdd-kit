@@ -49,7 +49,7 @@ Then V (validator) on every `blocker` and `major` finding, then "Act" below. A c
 ## F1. Fix the inputs
 
 1. `pr_status`: record `head_sha`. Guard: gate green on that head (build or pr ran it on this SHA; else stop and say so). The whole review is about that SHA; a push during the review restarts it.
-2. `list_pr_comments`, for you only (never passed to reviewers): earlier findings and answers, so nothing already raised and answered is reported as new.
+2. `list_pr_comments` and `list_review_feedback` (line comments and review texts), for you only (never passed to reviewers): earlier findings and answers, so nothing already raised and answered is reported as new.
 3. Card text as above. Approved plan: `events.py parse` -> `plan` with `approved` true (newest `sdd-kit:plan v1` block, matching `sdd-kit:plan-approved` line by an authorized actor); none -> say so and stop (`standard` needs an approved plan).
 4. Rules: the repo instruction file plus those in the touched folders, the ADRs or specs the card or plan cites, and `<plugin root>/reference/default-principles.md` (paths); the approved plan's exceptions to those principles hold too, without asking the user.
 5. Merge base against the PR's real base branch; the diff to a scratch file outside the repo.

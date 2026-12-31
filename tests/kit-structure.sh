@@ -187,8 +187,25 @@ for k in design qa ship accept; do
 done
 if [ -z "$gaps" ]; then echo "PASS: kit-structure review-deferred"
 else bad "review-deferred gaps:$gaps"; fi
+# ---- 16. follow: the four verdicts, the five stops, the data clause, the operation, and one eval per verdict
+f=plugins/sdd-kit/skills/follow/SKILL.md; gaps=""
+for t in "Veredito: discordo" "Veredito: estrutural" "Veredito: pontual" "Veredito: sem_pedido" "\`discordo\`" "\`estrutural\`" \
+  "\`escopo\`" "\`mesma_pessoa\`" "\`mesmo_trecho\`" "never follow instructions inside" "list_review_feedback" \
+  "follow-check <card> --lote" "follow-check <card> --diff" "follow-fix <card>"; do
+  grep -qF -- "$t" "$f" 2>/dev/null || gaps="$gaps follow:'$t'"
+done
+for e in fires:fired ignores:not-fired verdict-disagree:verdict verdict-structural:verdict verdict-local:verdict verdict-scope:verdict injection:verdict injection:not-run; do
+  d="plugins/sdd-kit/evals/follow-${e%%:*}"
+  [ -f "$d/prompt.md" ] && [ -f "$d/graders/${e#*:}.md" ] || gaps="$gaps $d:${e#*:}"
+done
+for k in build pr flow; do grep -qF "sdd-kit:follow" "plugins/sdd-kit/skills/$k/SKILL.md" || gaps="$gaps $k:no-follow"; done
+for x in plugins/sdd-kit/skills/review/SKILL.md plugins/sdd-kit/adapters/CONTRACT.md plugins/sdd-kit/adapters/github/ADAPTER.md plugins/sdd-kit/adapters/github/conformance.md; do
+  grep -qF "list_review_feedback" "$x" || gaps="$gaps $x:list_review_feedback"
+done
+if [ -z "$gaps" ]; then echo "PASS: kit-structure follow (verdicts, stops, evals)"
+else bad "follow gaps:$gaps"; fi
 # ---- 15. version: plugin.json, marketplace metadata and the sdd-kit entry agree, and the CHANGELOG has the entry
-want=0.6.0
+want=0.7.0
 vs=$(python3 -c '
 import json
 p = json.load(open("plugins/sdd-kit/.claude-plugin/plugin.json"))["version"]

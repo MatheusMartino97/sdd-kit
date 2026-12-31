@@ -23,3 +23,4 @@ Run by the maintainer before each minor version on a repo the maintainer owns (t
 | G17 | `enqueue_merge` | a test repo whose target uses a merge queue | merge_sha after the queue merges | dropped from the queue -> `ci_red` |
 | G18 | REST-only mode | in a cloud session: G1, G2, G9, G11, G13, G15 through the REST rows | same results; no GraphQL call | `enqueue_merge` -> `capability_missing` |
 | G19 | forged event | a second account comments an event block on G1 with `state: accepted` | `events.py parse` lists it in `ignored`; kit_state unchanged | — |
+| G20 | `list_review_feedback` | G1 with one conversation comment, one line comment, one review with `CHANGES_REQUESTED` and no text, and the G4 comment | the four, ids `issue:`, `line:`, `review:`; the line comment has `path` and `line`; only G4 has `kit: true` | an approval with no text is left out |

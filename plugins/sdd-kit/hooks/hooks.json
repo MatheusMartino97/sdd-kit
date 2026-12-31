@@ -1,6 +1,17 @@
 {
-  "description": "sdd-kit unattended runs, bound to the session that ran `run-state.sh session-start`: the Stop hook holds that session until the active card's pinned done_when commands are green (or a stop is recorded); the PreToolUse hook denies production deploy, acceptance, messages to people, secret and credential changes, unauthorized merges and pushes, and run-state tampering (fail closed while the session is active); SessionEnd removes the session record. Other sessions pass through.",
+  "description": "sdd-kit hooks. In every session of a repo: SessionStart lists the followed PRs without a running watch and the pending PR retros, and Stop asks once, in the session that follows a PR, to restart its watch; both read local files only and stay silent when there is nothing to follow. In unattended runs, bound to the session that ran `run-state.sh session-start`: the Stop hook holds that session until the active card's pinned done_when commands are green (or a stop is recorded); the PreToolUse hook denies production deploy, acceptance, messages to people, secret and credential changes, unauthorized merges and pushes, and run-state tampering (fail closed while the session is active); SessionEnd removes the session record. The unattended hooks let other sessions pass through.",
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/pr_follow.py\" session-start 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
@@ -8,6 +19,11 @@
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/stop-guard.sh\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/pr_follow.py\" stop 2>/dev/null || true",
+            "timeout": 10
           }
         ]
       }

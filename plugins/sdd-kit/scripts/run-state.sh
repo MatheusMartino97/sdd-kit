@@ -48,6 +48,22 @@
 #                                                 exit (2 = invalid history or options); on convergiu, churn or teto
 #                                                 archive the file as <loop>.<UTC stamp>.jsonl so the next loop
 #                                                 starts at round 1. <loop> = [a-z0-9-]+.
+#   run-state.sh follow-start <card> --repo <o/r> --pr <n> --session <claude session id> [--retomar]
+#                                                 open or resume the follow-up of the card's PR (pr_follow.py watch) and
+#                                                 print <card dir>/follow.jsonl, or, with nothing written,
+#                                                 `encerrado <outcome>` when it already ended and
+#                                                 `ja_vigiado <session>` when another session's watch is running. --retomar (the user asked) reopens it and
+#                                                 clears the stop counts.
+#   run-state.sh follow-check <card> --lote <file> | --diff <base>..<head>
+#                                                 stop rules: `segue`, `para mesma_pessoa <author>` (before investigating
+#                                                 the round) or `para mesmo_trecho <file:line>` (before pushing a fix)
+#   run-state.sh follow-round <card> --file <file>  record a round with its verdicts; print its number
+#   run-state.sh follow-fix <card> --ids <id,id> --base <sha> --head <sha>     record a pushed fix
+#   run-state.sh follow-stop <card> --kind <kind> --origin <origin>            record a stop of the newest round
+#   run-state.sh follow-end <card> --outcome <merged|closed|dispensado> [--sha <sha>]   record the outcome
+#   run-state.sh follow-retro <card> --file <retro file> [--pr <n>]            record the PR retro; nothing when
+#                                                 <n> is not the PR followed now
+#                                                 follow-*: exit 2, nothing written, on invalid input or history.
 # Exit 64: usage error (also an invalid card or loop name).
 set -euo pipefail
 common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "run-state: not inside a git repository" >&2; exit 64; }
@@ -571,10 +587,155 @@ def cmd_loop_decide(card, rest):
     print(word)
 
 
+def follow_state(card, sub):
+    """(pr_follow module, history path, Follow); the module loads only here, like review-loop.py above."""
+    try:
+        spec = importlib.util.spec_from_file_location("sddkit_pr_follow", os.path.join(SCRIPTS, "pr_follow.py"))
+        pf = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pf)
+    except Exception as e:
+        die(f"{sub}: cannot load pr_follow.py: {e}", 2)
+    path = os.path.join(cdir(card), "follow.jsonl")
+    try:
+        return pf, path, pf.Follow(pf.load(path))
+    except pf.Bad as e:
+        die(f"{sub}: {e}", 2)
+
+
+def need_opts(o, sub, *names):
+    for n in names:
+        if not o[n]:
+            die(f"{sub}: {n} is required")
+
+
+def need_follow(follow, card, sub):
+    if not follow.start:
+        die(f"{sub}: no follow-up for {card}: run `run-state.sh follow-start` first", 2)
+
+
+def cmd_follow_start(card, rest):
+    resume = "--retomar" in rest
+    o = opts_of([x for x in rest if x != "--retomar"], ("--repo", "--pr", "--session"))
+    need_opts(o, "follow-start", "--repo", "--pr")
+    sid = need_sid(o["--session"])
+    pf, path, follow = follow_state(card, "follow-start")
+    if not pf.REPO_RE.match(o["--repo"]) or not re.fullmatch(r"[1-9]\d*", o["--pr"]):
+        die("follow-start: --repo <owner/name> and --pr <number>")
+    repo, pr = o["--repo"].lower(), int(o["--pr"])
+    if not resume:
+        asked = pf.Follow(follow.history, (repo, pr))
+        if asked.end:
+            print(f"encerrado {asked.end}")
+            return
+        beat = pf.beat_alive(os.path.dirname(path), {"repo": repo, "pr": pr})
+        if beat and beat.get("sessao") != sid:
+            print(f"ja_vigiado {beat.get('sessao')}")
+            return
+        if follow.start and pf.pr_of(follow.start) == (repo, pr) and follow.start["sessao"] == sid:
+            print(path)
+            return
+    stale = os.path.join(os.path.dirname(path), "follow.outcome")
+    if os.path.exists(stale):  # read before this start: it no longer confirms an outcome
+        os.remove(stale)
+    pf.append(path, "inicio", repo=repo, pr=pr, sessao=sid, zera=resume)
+    print(path)
+
+
+def cmd_follow_check(card, rest):
+    o = opts_of(rest, ("--lote", "--diff"))
+    if bool(o["--lote"]) == bool(o["--diff"]):
+        die("follow-check: one of --lote <file> or --diff <base>..<head>")
+    pf, _, follow = follow_state(card, "follow-check")
+    need_follow(follow, card, "follow-check")
+    try:
+        if o["--lote"]:
+            who = pf.same_person(follow, pf.read_batch(o["--lote"]))
+            print(f"para mesma_pessoa {who}" if who else "segue")
+            return
+        base, sep, head = o["--diff"].partition("..")
+        if not sep:
+            die("follow-check: --diff <base>..<head>")
+        where = pf.same_stretch(follow, pf.commit(base), pf.commit(head))
+        print(f"para mesmo_trecho {where}" if where else "segue")
+    except pf.Bad as e:
+        die(f"follow-check: {e}", 2)
+
+
+def cmd_follow_round(card, rest):
+    o = opts_of(rest, ("--file",))
+    need_opts(o, "follow-round", "--file")
+    pf, path, follow = follow_state(card, "follow-round")
+    need_follow(follow, card, "follow-round")
+    try:
+        comments, ignored = pf.read_round(o["--file"])
+    except pf.Bad as e:
+        die(f"follow-round: {e}", 2)
+    n = follow.round + 1
+    pf.append(path, "rodada", n=n, comentarios=comments, ignorados=ignored)
+    print(n)
+
+
+def cmd_follow_fix(card, rest):
+    o = opts_of(rest, ("--ids", "--base", "--head"))
+    need_opts(o, "follow-fix", "--ids", "--base", "--head")
+    pf, path, follow = follow_state(card, "follow-fix")
+    need_follow(follow, card, "follow-fix")
+    ids = [x.strip() for x in o["--ids"].split(",") if x.strip()]
+    unknown = [x for x in ids if x not in follow.comments()]
+    if unknown or not ids:
+        die(f"follow-fix: not in any recorded round: {', '.join(unknown) or '(none given)'}", 2)
+    try:
+        base, head = pf.commit(o["--base"]), pf.commit(o["--head"])
+    except pf.Bad as e:
+        die(f"follow-fix: {e}", 2)
+    pf.append(path, "conserto", n=follow.round, ids=ids, base=base, head=head)
+
+
+def cmd_follow_stop(card, rest):
+    o = opts_of(rest, ("--kind", "--origin"))
+    need_opts(o, "follow-stop", "--kind", "--origin")
+    pf, path, follow = follow_state(card, "follow-stop")
+    need_follow(follow, card, "follow-stop")
+    if o["--kind"] not in pf.KINDS or o["--origin"] not in pf.ORIGINS:
+        die(f"follow-stop: --kind {'|'.join(pf.KINDS)} and --origin {'|'.join(pf.ORIGINS)}", 2)
+    if o["--kind"] == "discordo" and o["--origin"] != "comentario":
+        die("follow-stop: the origin of discordo is always comentario", 2)
+    if not follow.round:
+        die("follow-stop: record the round first (follow-round)", 2)
+    pf.append(path, "parada", n=follow.round, kind=o["--kind"], origin=o["--origin"])
+
+
+def cmd_follow_end(card, rest):
+    o = opts_of(rest, ("--outcome", "--sha"))
+    need_opts(o, "follow-end", "--outcome")
+    pf, path, follow = follow_state(card, "follow-end")
+    if o["--outcome"] not in pf.OUTCOMES or (o["--sha"] and not pf.SHA_RE.match(o["--sha"])):
+        die(f"follow-end: --outcome {'|'.join(pf.OUTCOMES)} [--sha <sha>]", 2)
+    if not follow.start:
+        print("run-state: follow-end: sem acompanhamento", file=sys.stderr)
+    elif follow.end != o["--outcome"]:
+        pf.append(path, "fim", desfecho=o["--outcome"], sha=o["--sha"])
+
+
+def cmd_follow_retro(card, rest):
+    o = opts_of(rest, ("--file", "--pr"))
+    need_opts(o, "follow-retro", "--file")
+    pf, path, follow = follow_state(card, "follow-retro")
+    if not follow.start:
+        print("run-state: follow-retro: sem acompanhamento", file=sys.stderr)
+    elif not os.path.isfile(o["--file"]):
+        die(f"follow-retro: no file {o['--file']}", 2)
+    elif o["--pr"] and o["--pr"] != str(follow.start["pr"]):
+        print(f"run-state: follow-retro: PR {o['--pr']} is not the one followed now", file=sys.stderr)
+    elif not follow.of("retro", True):
+        pf.append(path, "retro", arquivo=os.path.abspath(o["--file"]))
+
+
 def main(argv):
     if not argv:
         die("usage: run-state.sh <session-start|session-end|session-show|dir|init|mark|result|verify|counter|block|"
-            "deliver|end|show|loop-add|loop-next|loop-decide> ...")
+            "deliver|end|show|loop-add|loop-next|loop-decide|follow-start|follow-check|follow-round|follow-fix|"
+            "follow-stop|follow-end|follow-retro> ...")
     sub = argv[0]
     sess = {"session-start": cmd_session_start, "session-end": cmd_session_end, "session-show": cmd_session_show}
     if sub in sess:
@@ -587,7 +748,10 @@ def main(argv):
         return
     fn = {"init": cmd_init, "mark": cmd_mark, "result": cmd_result, "verify": cmd_verify, "counter": cmd_counter,
           "block": cmd_block, "deliver": cmd_deliver, "end": cmd_end, "show": cmd_show,
-          "loop-add": cmd_loop_add, "loop-next": cmd_loop_next, "loop-decide": cmd_loop_decide}.get(sub)
+          "loop-add": cmd_loop_add, "loop-next": cmd_loop_next, "loop-decide": cmd_loop_decide,
+          "follow-start": cmd_follow_start, "follow-check": cmd_follow_check, "follow-round": cmd_follow_round,
+          "follow-fix": cmd_follow_fix, "follow-stop": cmd_follow_stop, "follow-end": cmd_follow_end,
+          "follow-retro": cmd_follow_retro}.get(sub)
     if not fn:
         die(f"unknown subcommand {sub!r}")
     fn(card, rest)

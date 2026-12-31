@@ -34,8 +34,10 @@ RESERVED = {"if", "then", "elif", "else", "fi", "do", "done", "while", "until", 
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "yash", "posh", "rbash", "busybox"}
 PRODISH = {"prod", "production", "prd", "live"}
 KIT_SANCTIONED = {"run-state.sh", "events.py", "project-config.sh", "merge-auth.py", "ready-check.py",
-                  "plan-check.py", "cleanup-card-branch.sh", "calibration.py", "domain-lint.py"}
-STATE_FILES = ("done_when.json", "counters.json", "blocked.json", "delivered.json", "stop_blocks")
+                  "plan-check.py", "cleanup-card-branch.sh", "calibration.py", "domain-lint.py", "pr_follow.py",
+                  "record-check.py", "pr-retro.py"}
+STATE_FILES = ("done_when.json", "counters.json", "blocked.json", "delivered.json", "stop_blocks",
+               "follow.jsonl", "follow.beat", "follow.outcome")
 READ_ONLY_CMDS = {"cat", "head", "tail", "less", "more", "grep", "egrep", "rg", "ls", "stat", "wc", "jq", "yq",
                   "diff", "test", "[", "sha256sum", "shasum", "md5sum", "file", "find", "realpath", "readlink",
                   "dirname", "basename", "echo", "printf", "true", "cd", "tree", "sort", "uniq", "cut", "awk"}
@@ -863,6 +865,22 @@ class Gate:
             if dst != branch or dst in (self.target, self.prod_branch):
                 raise Deny(f"`git push` to `{dst}`; an unattended run pushes only the card branch `{branch}`")
 
+    def outcome_read(self, card, outcome):
+        """True when the running watch read `outcome` for the PR now followed, or ship delivered the card.
+        `deliver` is not checked against the PR: this stops a wrong outcome, not a session that lies twice."""
+        if not CARD_RE.match(card) or ".." in card:
+            return False
+        d = os.path.join(self.common, "sdd-kit", card_key(card))
+        if outcome == "merged" and os.path.isfile(os.path.join(d, "delivered.json")):
+            return True
+        read = load_json(os.path.join(d, "follow.outcome"), {})
+        try:
+            with open(os.path.join(d, "follow.jsonl"), encoding="utf-8") as f:
+                starts = [x for x in map(json.loads, filter(str.strip, f)) if x.get("tipo") == "inicio"]
+            return read["outcome"] == outcome and (read["repo"], read["pr"]) == (starts[-1]["repo"], starts[-1]["pr"])
+        except (OSError, ValueError, KeyError, IndexError, AttributeError, TypeError):
+            return False
+
     def run_state(self, a):
         if not a:
             return
@@ -879,6 +897,14 @@ class Gate:
             raise Deny("`run-state.sh result` records a result without running it; use `run-state.sh verify`")
         if sub == "init" and (opts.get("--mode") or ["attended"])[-1] != "unattended":
             raise Deny("an unattended session cannot start an attended run")
+        if sub in ("follow-start", "follow-end") and any(WILD in x for x in rest):
+            raise Deny(f"`run-state.sh {sub}` with an argument computed at run time cannot be checked", "unparseable")
+        if sub == "follow-start" and "--retomar" in rest:
+            raise Deny("only the user reopens a follow-up and clears its stop counts (`--retomar`)")
+        if sub == "follow-end" and "dispensado" in (opts.get("--outcome") or []):
+            raise Deny("only the user dismisses a follow-up (`--outcome dispensado`)")
+        if sub == "follow-end" and not self.outcome_read(rest[0] if rest else "", (opts.get("--outcome") or [""])[-1]):
+            raise Deny("the watch did not read this outcome for the followed PR, and the card is not delivered")
         if sub == "end":
             card = rest[0] if rest else ""
             if not CARD_RE.match(card) or ".." in card:
